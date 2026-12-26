@@ -176,15 +176,19 @@ export function ReportsPage() {
           <Button
             size="sm"
             icon={<Download className="h-4 w-4" />}
-            onClick={() => {
-              downloadPDFReport(
-                reportData.title,
-                reportData.subtitle,
-                reportData.headers,
-                reportData.rows,
-                `${reportData.filename}.pdf`
-              );
-              notify('success', 'PDF report downloaded.');
+            onClick={async () => {
+              try {
+                await downloadPDFReport(
+                  reportData.title,
+                  reportData.subtitle,
+                  reportData.headers,
+                  reportData.rows,
+                  `${reportData.filename}.pdf`
+                );
+                notify('success', 'PDF report downloaded.');
+              } catch {
+                notify('error', 'Failed to generate PDF report.');
+              }
             }}
           >
             Download PDF
