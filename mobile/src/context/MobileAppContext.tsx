@@ -8,6 +8,7 @@ import {
   INITIAL_PROPERTIES,
   INITIAL_RENTALS,
 } from '../data/mockData';
+import type { ThemeMode } from '../theme';
 import type {
   ConditionRating,
   MobileEvidence,
@@ -19,7 +20,7 @@ import type {
   MobileUser,
   UserRole,
 } from '../types';
-import type { ThemeMode } from '../theme';
+import { isNonEmptyArray, isPlainObject, isValidMobileEmail, sanitizeMobileText } from '../utils/validation';
 
 const STORAGE_KEY = 'rentsafe_mobile_state_v1';
 
@@ -29,6 +30,7 @@ interface MobileStateContextValue {
   setTheme: (mode: ThemeMode) => void;
   toggleTheme: () => void;
   loading: boolean;
+  storageError: string | null;
   properties: MobileProperty[];
   rentals: MobileRental[];
   inspections: MobileInspection[];
@@ -37,7 +39,12 @@ interface MobileStateContextValue {
   notifications: MobileNotification[];
   login: (email: string, password: string) => { success: boolean; message?: string };
   loginDemo: (role: UserRole) => void;
-  register: (name: string, email: string, password: string, role: UserRole) => { success: boolean; message?: string };
+  register: (
+    name: string,
+    email: string,
+    password: string,
+    role: UserRole
+  ) => { success: boolean; message?: string };
   logout: () => void;
   toggleChecklistItem: (inspectionId: string, itemId: string) => void;
   updateItemCondition: (inspectionId: string, itemId: string, condition: ConditionRating) => void;
@@ -51,6 +58,7 @@ const MobileAppContext = createContext<MobileStateContextValue | null>(null);
 
 export function MobileAppProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
+  const [storageError, setStorageError] = useState<string | null>(null);
   const [theme, setThemeState] = useState<ThemeMode>('light');
   const [users, setUsers] = useState<MobileUser[]>(DEMO_USERS);
   const [user, setUser] = useState<MobileUser | null>(null);
@@ -62,25 +70,48 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
   const [notifications, setNotifications] = useState<MobileNotification[]>(INITIAL_NOTIFICATIONS);
 
   useEffect(() => {
+    let active = true;
     (async () => {
       try {
         const raw = await AsyncStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed.user) setUser(parsed.user);
-          if (parsed.theme === 'dark' || parsed.theme === 'light') setThemeState(parsed.theme);
-          if (parsed.users) setUsers(parsed.users);
-          if (parsed.inspections) setInspections(parsed.inspections);
-          if (parsed.evidence) setEvidence(parsed.evidence);
-          if (parsed.maintenance) setMaintenance(parsed.maintenance);
-          if (parsed.notifications) setNotifications(parsed.notifications);
+        if (!raw || !active) return;
+        const parsed: unknown = JSON.parse(raw);
+        if (!isPlainObject(parsed)) return;
+
+        if (parsed.theme === 'dark' || parsed.theme === 'light') {
+          setThemeState(parsed.theme);
+        }
+        if (isNonEmptyArray<MobileUser>(parsed.users)) {
+          setUsers(parsed.users);
+          if (isPlainObject(parsed.user) && typeof parsed.user.id === 'string') {
+            const parsedUserId = parsed.user.id;
+            const matched = parsed.users.find((u) => u.id === parsedUserId) ?? null;
+            setUser(matched || (parsed.user as unknown as MobileUser));
+          }
+        } else if (isPlainObject(parsed.user) && typeof parsed.user.id === 'string') {
+          setUser(parsed.user as unknown as MobileUser);
+        }
+        if (Array.isArray(parsed.inspections)) {
+          setInspections(parsed.inspections as MobileInspection[]);
+        }
+        if (Array.isArray(parsed.evidence)) {
+          setEvidence(parsed.evidence as MobileEvidence[]);
+        }
+        if (Array.isArray(parsed.maintenance)) {
+          setMaintenance(parsed.maintenance as MobileMaintenance[]);
+        }
+        if (Array.isArray(parsed.notifications)) {
+          setNotifications(parsed.notifications as MobileNotification[]);
         }
       } catch {
-        // ignore storage read errors in demo
+        if (active) setStorageError('Unable to restore saved local demo data.');
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -88,13 +119,18 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ user, theme, users, inspections, evidence, maintenance, notifications })
-    ).catch(() => {});
+    )
+      .then(() => setStorageError(null))
+      .catch(() => setStorageError('Unable to save local demo changes.'));
   }, [loading, user, theme, users, inspections, evidence, maintenance, notifications]);
 
   const setTheme = (mode: ThemeMode) => setThemeState(mode);
   const toggleTheme = () => setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
 
   const login = (email: string, password: string) => {
+    if (!isValidMobileEmail(email) || !password) {
+      return { success: false, message: 'Enter a valid email and password.' };
+    }
     const found = users.find(
       (u) => u.email.toLowerCase() === email.trim().toLowerCase() && u.password === password
     );
@@ -109,17 +145,25 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const register = (name: string, email: string, password: string, role: UserRole) => {
+    const cleanName = sanitizeMobileText(name, 100);
+    if (!cleanName) return { success: false, message: 'Full name is required.' };
+    if (!isValidMobileEmail(email)) return { success: false, message: 'Enter a valid email.' };
+    if (password.length < 6) {
+      return { success: false, message: 'Password must be at least 6 characters.' };
+    }
     const normalized = email.trim().toLowerCase();
     if (users.some((u) => u.email.toLowerCase() === normalized)) {
       return { success: false, message: 'Email already registered locally.' };
     }
+    // Disallow self-registering as admin on mobile demo
+    const safeRole: UserRole = role === 'owner' || role === 'manager' ? role : 'tenant';
     const newUser: MobileUser = {
       id: `usr-${Date.now()}`,
-      name: name.trim(),
+      name: cleanName,
       email: normalized,
       password,
-      role,
-      phone: '(555) 000-0000',
+      role: safeRole,
+      phone: '(202) 555-0173',
     };
     setUsers((prev) => [...prev, newUser]);
     setUser(newUser);
@@ -161,8 +205,12 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addEvidence = (item: Omit<MobileEvidence, 'id' | 'uploadedAt'>) => {
+    const cleanDesc = sanitizeMobileText(item.description, 300);
+    if (!item.uri || !cleanDesc) return;
     const newEv: MobileEvidence = {
       ...item,
+      roomName: sanitizeMobileText(item.roomName, 80) || 'General',
+      description: cleanDesc,
       id: `ev-${Date.now()}`,
       uploadedAt: new Date().toLocaleDateString(),
     };
@@ -170,8 +218,12 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const createMaintenance = (item: Omit<MobileMaintenance, 'id' | 'status' | 'createdAt'>) => {
+    const cleanTitle = sanitizeMobileText(item.title, 120);
+    if (!cleanTitle) return;
     const newReq: MobileMaintenance = {
       ...item,
+      title: cleanTitle,
+      roomName: sanitizeMobileText(item.roomName, 80) || 'General',
       id: `m-${Date.now()}`,
       status: 'Pending',
       createdAt: new Date().toISOString().slice(0, 10),
@@ -190,6 +242,7 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const cycleMaintenanceStatus = (id: string) => {
+    if (!user || user.role === 'tenant') return;
     const order: MobileMaintenance['status'][] = ['Pending', 'In Progress', 'Completed'];
     setMaintenance((prev) =>
       prev.map((m) => {
@@ -212,6 +265,7 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
         setTheme,
         toggleTheme,
         loading,
+        storageError,
         properties,
         rentals,
         inspections,
