@@ -1,5 +1,3 @@
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import { formatCurrency, formatDate } from '../utils/formatters';
 
 export type ReportKind =
@@ -9,15 +7,34 @@ export type ReportKind =
   | 'maintenance'
   | 'comparison';
 
-export function downloadCSV(filename: string, headers: string[], rows: (string | number)[][]): void {
-  const escapeCell = (val: string | number) => {
-    const str = String(val ?? '');
-    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-      return `"${str.replace(/"/g, '""')}"`;
-    }
-    return str;
-  };
-  const csv = [headers.map(escapeCell).join(','), ...rows.map((r) => r.map(escapeCell).join(','))].join('\n');
+/**
+ * Escapes CSV cells and neutralizes spreadsheet formula injection
+ * (cells starting with =, +, -, @, tab, or carriage return).
+ */
+export function escapeCSVCell(val: string | number): string {
+  let str = String(val ?? '');
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+export function buildCSVContent(headers: string[], rows: (string | number)[][]): string {
+  return [
+    headers.map(escapeCSVCell).join(','),
+    ...rows.map((r) => r.map(escapeCSVCell).join(',')),
+  ].join('\n');
+}
+
+export function downloadCSV(
+  filename: string,
+  headers: string[],
+  rows: (string | number)[][]
+): void {
+  const csv = buildCSVContent(headers, rows);
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -27,13 +44,22 @@ export function downloadCSV(filename: string, headers: string[], rows: (string |
   URL.revokeObjectURL(url);
 }
 
-export function downloadPDFReport(
+/**
+ * Dynamically imports jsPDF and jspdf-autotable on demand so PDF libraries
+ * are code-split out of the initial web bundle.
+ */
+export async function downloadPDFReport(
   title: string,
   subtitle: string,
   headers: string[],
   rows: (string | number)[][],
   filename: string
-): void {
+): Promise<void> {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
+
   const doc = new jsPDF({ orientation: 'landscape' });
   doc.setFontSize(16);
   doc.setTextColor(29, 78, 216);
