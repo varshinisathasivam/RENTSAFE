@@ -1,0 +1,220 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --rs-primary: #1d4ed8;
+    --rs-primary-hover: #1e40af;
+    --rs-surface: #ffffff;
+    --rs-surface-muted: #f8fafc;
+    --rs-bg: #f8fafc;
+    --rs-border: #e2e8f0;
+    --rs-text: #0f172a;
+    --rs-text-muted: #64748b;
+    color-scheme: light;
+  }
+
+  .dark {
+    --rs-primary: #2563eb;
+    --rs-primary-hover: #3b82f6;
+    --rs-surface: #151f32;
+    --rs-surface-muted: #1e293b;
+    --rs-bg: #0b1220;
+    --rs-border: #2a3a52;
+    --rs-text: #f1f5f9;
+    --rs-text-muted: #94a3b8;
+    color-scheme: dark;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+      Oxygen, Ubuntu, Cantarell, sans-serif;
+    background-color: var(--rs-bg);
+    color: var(--rs-text);
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+}
+
+/* Comprehensive dark-mode surface, border, text & control tokens across all modules */
+.dark .bg-white {
+  background-color: #151f32;
+}
+.dark .bg-slate-50,
+.dark .bg-slate-50\/70,
+.dark .bg-slate-50\/50 {
+  background-color: #0b1220;
+}
+.dark .bg-slate-100 {
+  background-color: #1e293b;
+}
+.dark .hover\:bg-slate-50:hover,
+.dark .hover\:bg-slate-50\/70:hover {
+  background-color: #1b283f;
+}
+.dark .hover\:bg-slate-100:hover {
+  background-color: #263449;
+}
+.dark .hover\:bg-slate-200:hover {
+  background-color: #334155;
+}
+
+/* Borders & Dividers */
+.dark .border-slate-100,
+.dark .border-slate-200,
+.dark .divide-slate-200 > :not(:first-child) {
+  border-color: #243247;
+}
+.dark .border-slate-300 {
+  border-color: #334155;
+}
+
+/* Typography */
+.dark .text-slate-900 {
+  color: #f1f5f9;
+}
+.dark .text-slate-800 {
+  color: #e2e8f0;
+}
+.dark .text-slate-700 {
+  color: #cbd5e1;
+}
+.dark .text-slate-600 {
+  color: #94a3b8;
+}
+.dark .text-slate-500 {
+  color: #94a3b8;
+}
+.dark .text-slate-400 {
+  color: #64748b;
+}
+.dark .hover\:text-slate-900:hover {
+  color: #f8fafc;
+}
+.dark .hover\:text-slate-600:hover {
+  color: #cbd5e1;
+}
+
+/* Blue brand accents in dark mode */
+.dark .text-blue-700 {
+  color: #60a5fa;
+}
+.dark .text-blue-800,
+.dark .text-blue-900 {
+  color: #bfdbfe;
+}
+.dark .bg-blue-50,
+.dark .bg-blue-50\/70,
+.dark .bg-blue-50\/80,
+.dark .bg-blue-50\/50,
+.dark .bg-blue-50\/40 {
+  background-color: rgba(37, 99, 235, 0.16);
+}
+.dark .border-blue-100,
+.dark .border-blue-200 {
+  border-color: rgba(59, 130, 246, 0.35);
+}
+.dark .hover\:bg-blue-50:hover {
+  background-color: rgba(37, 99, 235, 0.22);
+}
+.dark .hover\:bg-blue-100:hover {
+  background-color: rgba(37, 99, 235, 0.28);
+}
+
+/* Semantic badges, alerts & tinted cards */
+.dark .bg-emerald-50,
+.dark .bg-emerald-50\/40 {
+  background-color: rgba(16, 185, 129, 0.15);
+}
+.dark .border-emerald-200 {
+  border-color: rgba(16, 185, 129, 0.35);
+}
+.dark .text-emerald-700,
+.dark .text-emerald-800,
+.dark .text-emerald-900 {
+  color: #6ee7b7;
+}
+.dark .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.22);
+}
+
+.dark .bg-amber-50 {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+.dark .border-amber-200 {
+  border-color: rgba(245, 158, 11, 0.35);
+}
+.dark .text-amber-700,
+.dark .text-amber-800,
+.dark .text-amber-900 {
+  color: #fcd34d;
+}
+
+.dark .bg-rose-50,
+.dark .bg-rose-50\/40 {
+  background-color: rgba(244, 63, 94, 0.15);
+}
+.dark .border-rose-200 {
+  border-color: rgba(244, 63, 94, 0.35);
+}
+.dark .text-rose-600,
+.dark .text-rose-700,
+.dark .text-rose-800,
+.dark .text-rose-900 {
+  color: #fda4af;
+}
+.dark .bg-rose-100 {
+  background-color: rgba(244, 63, 94, 0.22);
+}
+.dark .hover\:bg-rose-50:hover {
+  background-color: rgba(244, 63, 94, 0.18);
+}
+
+.dark .bg-indigo-50 {
+  background-color: rgba(99, 102, 241, 0.16);
+}
+.dark .border-indigo-200 {
+  border-color: rgba(99, 102, 241, 0.35);
+}
+.dark .text-indigo-700 {
+  color: #a5b4fc;
+}
+
+/* Inputs, selects, textareas & file inputs */
+.dark input:not([type='checkbox']):not([type='radio']):not([type='file']),
+.dark select,
+.dark textarea {
+  background-color: #0f172a;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #64748b;
+}
+.dark input[type='file']::file-selector-button {
+  background-color: rgba(37, 99, 235, 0.2);
+  color: #93c5fd;
+}
+
+/* Smooth transitions on common layout surfaces */
+header,
+aside,
+main,
+input,
+select,
+textarea {
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+}
