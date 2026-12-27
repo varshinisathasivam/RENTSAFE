@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
   DEMO_USERS,
+  INITIAL_AGREEMENTS,
   INITIAL_DEPOSIT_CLAIMS,
   INITIAL_INSPECTIONS,
   INITIAL_MAINTENANCE,
@@ -20,9 +21,15 @@ import type {
   MobileNotification,
   MobileProperty,
   MobileRental,
+  MobileRentalAgreement,
   MobileUser,
   UserRole,
 } from '../types';
+import {
+  createMobileAgreementDraft,
+  signMobileAgreement,
+  submitMobileAgreement,
+} from '../utils/agreementRules';
 import { applyManagerClaimStatus, applyTenantClaimResponse } from '../utils/depositRules';
 import {
   appendUniqueNotification,
@@ -46,6 +53,7 @@ interface MobileStateContextValue {
   evidence: MobileEvidence[];
   maintenance: MobileMaintenance[];
   depositClaims: MobileDepositClaim[];
+  agreements: MobileRentalAgreement[];
   notifications: MobileNotification[];
   login: (email: string, password: string) => { success: boolean; message?: string };
   loginDemo: (role: UserRole) => void;
@@ -71,6 +79,20 @@ interface MobileStateContextValue {
     status: Exclude<DepositClaimStatus, 'Proposed'>,
     note?: string
   ) => { success: boolean; message?: string };
+  createAgreement: (input: {
+    title: string;
+    propertyName: string;
+    propertyAddress: string;
+    unitNumber: string;
+    monthlyRent: number;
+    securityDeposit: number;
+    startDate: string;
+    endDate: string;
+    paymentDueDay: number;
+    terms: string;
+  }) => { success: boolean; message?: string };
+  submitAgreement: (id: string) => { success: boolean; message?: string };
+  signAgreement: (id: string, signatureText: string) => { success: boolean; message?: string };
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
   deleteNotification: (id: string) => void;
@@ -90,6 +112,7 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
   const [evidence, setEvidence] = useState<MobileEvidence[]>([]);
   const [maintenance, setMaintenance] = useState<MobileMaintenance[]>(INITIAL_MAINTENANCE);
   const [depositClaims, setDepositClaims] = useState<MobileDepositClaim[]>(INITIAL_DEPOSIT_CLAIMS);
+  const [agreements, setAgreements] = useState<MobileRentalAgreement[]>(INITIAL_AGREEMENTS);
   const [notifications, setNotifications] = useState<MobileNotification[]>(INITIAL_NOTIFICATIONS);
 
   useEffect(() => {
@@ -126,6 +149,9 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
         if (Array.isArray(parsed.depositClaims)) {
           setDepositClaims(parsed.depositClaims as MobileDepositClaim[]);
         }
+        if (Array.isArray(parsed.agreements)) {
+          setAgreements(parsed.agreements as MobileRentalAgreement[]);
+        }
         if (Array.isArray(parsed.notifications)) {
           setNotifications(parsed.notifications as MobileNotification[]);
         }
@@ -152,12 +178,13 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
         evidence,
         maintenance,
         depositClaims,
+        agreements,
         notifications,
       })
     )
       .then(() => setStorageError(null))
       .catch(() => setStorageError('Unable to save local demo changes.'));
-  }, [loading, user, theme, users, inspections, evidence, maintenance, depositClaims, notifications]);
+  }, [loading, user, theme, users, inspections, evidence, maintenance, depositClaims, agreements, notifications]);
 
   const setTheme = (mode: ThemeMode) => setThemeState(mode);
   const toggleTheme = () => setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
@@ -359,6 +386,62 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
     return { success: true, message: `Claim marked as ${status}.` };
   };
 
+  const createAgreement = (input: {
+    title: string;
+    propertyName: string;
+    propertyAddress: string;
+    unitNumber: string;
+    monthlyRent: number;
+    securityDeposit: number;
+    startDate: string;
+    endDate: string;
+    paymentDueDay: number;
+    terms: string;
+  }) => {
+    if (!user) return { success: false, message: 'Sign in required.' };
+    const defaultTenant = users.find((u) => u.role === 'tenant') || DEMO_USERS[0];
+    const defaultOwner = users.find((u) => u.role === 'owner') || DEMO_USERS[1];
+    const res = createMobileAgreementDraft(
+      {
+        ...input,
+        tenantId: defaultTenant.id,
+        tenantName: defaultTenant.name,
+        ownerId: defaultOwner.id,
+        ownerName: defaultOwner.name,
+      },
+      user
+    );
+    if (!res.success || !res.agreement) return { success: false, message: res.message };
+    setAgreements((prev) => [res.agreement!, ...prev]);
+    return { success: true, message: 'Draft agreement created.' };
+  };
+
+  const submitAgreement = (id: string) => {
+    if (!user) return { success: false, message: 'Sign in required.' };
+    const target = agreements.find((a) => a.id === id);
+    if (!target) return { success: false, message: 'Agreement not found.' };
+    const res = submitMobileAgreement(target, user);
+    if (!res.success || !res.updated) return { success: false, message: res.message };
+    setAgreements((prev) => prev.map((a) => (a.id === id ? res.updated! : a)));
+    return { success: true, message: 'Agreement submitted for signature.' };
+  };
+
+  const signAgreement = (id: string, signatureText: string) => {
+    if (!user) return { success: false, message: 'Sign in required.' };
+    const target = agreements.find((a) => a.id === id);
+    if (!target) return { success: false, message: 'Agreement not found.' };
+    const res = signMobileAgreement(target, user, signatureText);
+    if (!res.success || !res.updated) return { success: false, message: res.message };
+    setAgreements((prev) => prev.map((a) => (a.id === id ? res.updated! : a)));
+    return {
+      success: true,
+      message:
+        res.updated.status === 'Signed'
+          ? 'Agreement fully signed (demo record).'
+          : 'Demo signature recorded.',
+    };
+  };
+
   const markNotificationRead = (id: string) => {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
   };
@@ -386,6 +469,7 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
         evidence,
         maintenance,
         depositClaims,
+        agreements,
         notifications,
         login,
         loginDemo,
@@ -398,6 +482,9 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
         cycleMaintenanceStatus,
         respondToDepositClaim,
         updateDepositClaimStatus,
+        createAgreement,
+        submitAgreement,
+        signAgreement,
         markNotificationRead,
         markAllNotificationsRead,
         deleteNotification,

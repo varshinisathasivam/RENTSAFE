@@ -48,9 +48,9 @@ export function DashboardScreen({ onNavigate }: { onNavigate: (tab: string) => v
       <View style={styles.actionsRow}>
         <TouchableOpacity
           style={[styles.actionBtn, { backgroundColor: colors.primary }]}
-          onPress={() => onNavigate('Inspections')}
+          onPress={() => onNavigate('Agreements')}
         >
-          <Text style={styles.actionBtnText}>Inspections</Text>
+          <Text style={styles.actionBtnText}>Agreements</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.actionBtn, { backgroundColor: colors.primary }]}

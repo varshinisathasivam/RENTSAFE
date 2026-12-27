@@ -8,6 +8,7 @@ import {
   CheckSquare,
   ClipboardCheck,
   FileBarChart2,
+  FileSignature,
   FileText,
   LayoutDashboard,
   LogOut,
@@ -49,6 +50,12 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Rentals',
     to: '/rentals',
     icon: <FileText className="h-4 w-4" />,
+    roles: ['tenant', 'owner', 'manager', 'admin'],
+  },
+  {
+    label: 'Agreements',
+    to: '/agreements',
+    icon: <FileSignature className="h-4 w-4" />,
     roles: ['tenant', 'owner', 'manager', 'admin'],
   },
   {

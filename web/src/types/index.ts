@@ -201,6 +201,7 @@ export type NotificationType =
   | 'evidence'
   | 'maintenance'
   | 'deposit'
+  | 'agreement'
   | 'system';
 
 export interface AppNotification {
@@ -250,6 +251,51 @@ export interface DepositClaim {
   updatedAt: string;
 }
 
+export type AgreementStatus = 'Draft' | 'Pending Signature' | 'Signed' | 'Expired';
+
+export interface AgreementClause {
+  id: string;
+  title: string;
+  content: string;
+}
+
+export interface AgreementSignature {
+  signedById: string;
+  signedByName: string;
+  role: 'tenant' | 'owner';
+  signatureDataUrl: string;
+  signedAt: string;
+  isDemoRecord: true;
+}
+
+export interface RentalAgreement {
+  id: string;
+  title: string;
+  templateName: string;
+  propertyId: string;
+  propertyName: string;
+  propertyAddress: string;
+  unitNumber: string;
+  tenantId: string;
+  tenantName: string;
+  ownerId: string;
+  ownerName: string;
+  monthlyRent: number;
+  securityDeposit: number;
+  startDate: string;
+  endDate: string;
+  paymentDueDay: number;
+  additionalTerms: string;
+  clauses: AgreementClause[];
+  status: AgreementStatus;
+  tenantSignature?: AgreementSignature;
+  ownerSignature?: AgreementSignature;
+  createdById: string;
+  createdByName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ActivityLog {
   id: string;
   action: string;
@@ -260,6 +306,7 @@ export interface ActivityLog {
     | 'evidence'
     | 'maintenance'
     | 'deposit'
+    | 'agreement'
     | 'auth';
   entityId: string;
   actorName: string;

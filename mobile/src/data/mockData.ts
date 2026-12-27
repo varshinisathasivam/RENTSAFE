@@ -5,6 +5,7 @@ import type {
   MobileNotification,
   MobileProperty,
   MobileRental,
+  MobileRentalAgreement,
   MobileUser,
 } from '../types';
 
@@ -243,5 +244,28 @@ export const INITIAL_DEPOSIT_CLAIMS: MobileDepositClaim[] = [
     ],
     createdAt: '2026-12-22',
     updatedAt: '2026-12-22',
+  },
+];
+
+export const INITIAL_AGREEMENTS: MobileRentalAgreement[] = [
+  {
+    id: 'agr-1',
+    title: 'Oakwood Unit 4B — Residential Lease',
+    propertyName: 'Oakwood Residences',
+    propertyAddress: '420 Oakwood Ave, Austin, TX',
+    unitNumber: 'Unit 4B',
+    tenantId: 'usr-tenant-1',
+    tenantName: 'Alex Morgan',
+    ownerId: 'usr-owner-1',
+    ownerName: 'Daniel Vance',
+    monthlyRent: 2250,
+    securityDeposit: 2250,
+    startDate: '2026-02-01',
+    endDate: '2027-01-31',
+    paymentDueDay: 1,
+    terms: 'Standard 12-month residential lease with move-in/move-out condition documentation.',
+    status: 'Pending Signature',
+    createdAt: '2026-01-25',
+    updatedAt: '2026-01-25',
   },
 ];
