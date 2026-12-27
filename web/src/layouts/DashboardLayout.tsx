@@ -82,6 +82,12 @@ const NAV_ITEMS: NavItem[] = [
     roles: ['tenant', 'owner', 'manager', 'admin'],
   },
   {
+    label: 'Deposit Protection',
+    to: '/deposit-protection',
+    icon: <ShieldCheck className="h-4 w-4" />,
+    roles: ['tenant', 'owner', 'manager', 'admin'],
+  },
+  {
     label: 'Reports & Export',
     to: '/reports',
     icon: <FileBarChart2 className="h-4 w-4" />,
