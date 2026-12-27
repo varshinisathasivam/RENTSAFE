@@ -199,6 +199,7 @@ export type NotificationType =
   | 'inspection'
   | 'acknowledgement'
   | 'maintenance'
+  | 'deposit'
   | 'system';
 
 export interface AppNotification {
@@ -213,10 +214,51 @@ export interface AppNotification {
   createdAt: string;
 }
 
+export type DepositClaimStatus = 'Proposed' | 'Disputed' | 'Approved' | 'Rejected' | 'Settled';
+
+export interface DepositClaimEvent {
+  id: string;
+  action: string;
+  actorName: string;
+  actorRole: UserRole;
+  note?: string;
+  timestamp: string;
+}
+
+export interface DepositClaim {
+  id: string;
+  rentalId: string;
+  propertyId: string;
+  propertyName: string;
+  unitNumber: string;
+  tenantId: string;
+  tenantName: string;
+  roomCategory: RoomCategory;
+  title: string;
+  description: string;
+  amount: number;
+  status: DepositClaimStatus;
+  evidenceIds: string[];
+  inspectionId?: string;
+  tenantResponse?: string;
+  createdById: string;
+  createdByName: string;
+  history: DepositClaimEvent[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ActivityLog {
   id: string;
   action: string;
-  entityType: 'property' | 'rental' | 'inspection' | 'evidence' | 'maintenance' | 'auth';
+  entityType:
+    | 'property'
+    | 'rental'
+    | 'inspection'
+    | 'evidence'
+    | 'maintenance'
+    | 'deposit'
+    | 'auth';
   entityId: string;
   actorName: string;
   actorRole: UserRole;

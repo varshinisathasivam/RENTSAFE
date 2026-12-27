@@ -37,11 +37,14 @@ export function statusTone(status: string): BadgeTone {
     case 'Completed':
     case 'Acknowledged':
     case 'Accepted':
+    case 'Approved':
+    case 'Settled':
       return 'green';
     case 'Occupied':
     case 'Submitted':
     case 'In Progress':
     case 'Good':
+    case 'Proposed':
       return 'blue';
     case 'Pending':
     case 'Ending Soon':
@@ -52,6 +55,7 @@ export function statusTone(status: string): BadgeTone {
     case 'Damaged':
     case 'Rejected':
     case 'Changes Requested':
+    case 'Disputed':
     case 'High':
     case 'Urgent':
       return 'red';
