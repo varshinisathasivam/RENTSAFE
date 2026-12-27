@@ -2,6 +2,7 @@ import { MOCK_EVIDENCE } from '../data/mockEvidence';
 import type { ApiResponse, EvidenceItem, User } from '../types';
 import { generateId, readStorage, STORAGE_KEYS, writeStorage } from '../utils/storage';
 import { fail, logActivity, ok } from './apiClient';
+import { notificationService } from './notificationService';
 
 function ensureSeeded(): EvidenceItem[] {
   const existing = readStorage<EvidenceItem[] | null>(STORAGE_KEYS.EVIDENCE, null);
@@ -40,6 +41,14 @@ export const evidenceService = {
       actor.name,
       actor.role
     );
+    notificationService.push({
+      targetRoles: ['tenant', 'owner', 'manager', 'admin'],
+      type: 'evidence',
+      title: 'New Evidence Uploaded',
+      message: `${actor.name} uploaded "${item.fileName}" for ${item.roomName} (${item.propertyName}).`,
+      link: '/evidence',
+      entityId: item.id,
+    });
     return ok(item, 'Evidence saved locally with original file preserved.');
   },
 

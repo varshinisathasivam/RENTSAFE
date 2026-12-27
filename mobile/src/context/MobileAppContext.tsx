@@ -24,6 +24,11 @@ import type {
   UserRole,
 } from '../types';
 import { applyManagerClaimStatus, applyTenantClaimResponse } from '../utils/depositRules';
+import {
+  appendUniqueNotification,
+  deleteMobileNotification,
+  markAllMobileNotificationsRead,
+} from '../utils/notificationRules';
 import { isNonEmptyArray, isPlainObject, isValidMobileEmail, sanitizeMobileText } from '../utils/validation';
 
 const STORAGE_KEY = 'rentsafe_mobile_state_v1';
@@ -67,6 +72,8 @@ interface MobileStateContextValue {
     note?: string
   ) => { success: boolean; message?: string };
   markNotificationRead: (id: string) => void;
+  markAllNotificationsRead: () => void;
+  deleteNotification: (id: string) => void;
 }
 
 const MobileAppContext = createContext<MobileStateContextValue | null>(null);
@@ -243,6 +250,15 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
       uploadedAt: new Date().toLocaleDateString(),
     };
     setEvidence((prev) => [newEv, ...prev]);
+    setNotifications((prev) =>
+      appendUniqueNotification(prev, {
+        title: 'New Evidence Uploaded',
+        message: `${newEv.roomName}: ${newEv.description}`,
+        category: 'evidence',
+        targetTab: 'Inspections',
+        entityId: newEv.id,
+      })
+    );
   };
 
   const createMaintenance = (item: Omit<MobileMaintenance, 'id' | 'status' | 'createdAt'>) => {
@@ -257,28 +273,42 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
       createdAt: new Date().toISOString().slice(0, 10),
     };
     setMaintenance((prev) => [newReq, ...prev]);
-    setNotifications((prev) => [
-      {
-        id: `n-${Date.now()}`,
+    setNotifications((prev) =>
+      appendUniqueNotification(prev, {
         title: 'Maintenance Request Created',
         message: `${newReq.title} at ${newReq.propertyName}`,
-        read: false,
+        category: 'maintenance',
+        targetTab: 'Maintenance',
+        entityId: newReq.id,
         createdAt: newReq.createdAt,
-      },
-      ...prev,
-    ]);
+      })
+    );
   };
 
   const cycleMaintenanceStatus = (id: string) => {
     if (!user || user.role === 'tenant') return;
     const order: MobileMaintenance['status'][] = ['Pending', 'In Progress', 'Completed'];
+    let updatedItem: MobileMaintenance | null = null;
     setMaintenance((prev) =>
       prev.map((m) => {
         if (m.id !== id) return m;
         const nextStatus = order[(order.indexOf(m.status) + 1) % order.length];
-        return { ...m, status: nextStatus };
+        updatedItem = { ...m, status: nextStatus };
+        return updatedItem;
       })
     );
+    if (updatedItem) {
+      const target = updatedItem as MobileMaintenance;
+      setNotifications((prev) =>
+        appendUniqueNotification(prev, {
+          title: 'Maintenance Status Updated',
+          message: `"${target.title}" is now ${target.status}.`,
+          category: 'maintenance',
+          targetTab: 'Maintenance',
+          entityId: target.id,
+        })
+      );
+    }
   };
 
   const respondToDepositClaim = (
@@ -292,16 +322,16 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
     const res = applyTenantClaimResponse(target, user, decision, note);
     if (!res.success || !res.updated) return { success: false, message: res.message };
     setDepositClaims((prev) => prev.map((c) => (c.id === claimId ? res.updated! : c)));
-    setNotifications((prev) => [
-      {
-        id: `n-${Date.now()}`,
+    setNotifications((prev) =>
+      appendUniqueNotification(prev, {
         title: `Deposit Claim ${decision}`,
         message: `${user.name} marked "${target.title}" as ${decision}.`,
-        read: false,
+        category: 'deposit',
+        targetTab: 'Deposits',
+        entityId: target.id,
         createdAt: res.updated!.updatedAt,
-      },
-      ...prev,
-    ]);
+      })
+    );
     return { success: true, message: `Claim marked as ${decision}.` };
   };
 
@@ -316,21 +346,29 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
     const res = applyManagerClaimStatus(target, user, status, note);
     if (!res.success || !res.updated) return { success: false, message: res.message };
     setDepositClaims((prev) => prev.map((c) => (c.id === claimId ? res.updated! : c)));
-    setNotifications((prev) => [
-      {
-        id: `n-${Date.now()}`,
+    setNotifications((prev) =>
+      appendUniqueNotification(prev, {
         title: `Deposit Claim ${status}`,
         message: `"${target.title}" (${target.propertyName}) is now ${status}.`,
-        read: false,
+        category: 'deposit',
+        targetTab: 'Deposits',
+        entityId: target.id,
         createdAt: res.updated!.updatedAt,
-      },
-      ...prev,
-    ]);
+      })
+    );
     return { success: true, message: `Claim marked as ${status}.` };
   };
 
   const markNotificationRead = (id: string) => {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+  };
+
+  const markAllNotificationsRead = () => {
+    setNotifications((prev) => markAllMobileNotificationsRead(prev));
+  };
+
+  const deleteNotification = (id: string) => {
+    setNotifications((prev) => deleteMobileNotification(prev, id));
   };
 
   return (
@@ -361,6 +399,8 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
         respondToDepositClaim,
         updateDepositClaimStatus,
         markNotificationRead,
+        markAllNotificationsRead,
+        deleteNotification,
       }}
     >
       {children}

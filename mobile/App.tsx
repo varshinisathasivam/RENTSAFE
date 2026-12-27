@@ -80,7 +80,7 @@ function MainShell() {
         {activeTab === 'Inspections' && <InspectionEvidenceScreen />}
         {activeTab === 'Deposits' && <DepositProtectionScreen />}
         {activeTab === 'Maintenance' && <MaintenanceScreen />}
-        {activeTab === 'Profile' && <NotificationsProfileScreen />}
+        {activeTab === 'Profile' && <NotificationsProfileScreen onNavigate={setActiveTab} />}
       </View>
 
       <View

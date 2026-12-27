@@ -3,9 +3,17 @@ import type { ApiResponse, AppNotification, NotificationType, UserRole } from '.
 import { generateId, readStorage, STORAGE_KEYS, writeStorage } from '../utils/storage';
 import { ok } from './apiClient';
 
+export type NotificationFilter =
+  | 'all'
+  | 'unread'
+  | 'deposit'
+  | 'inspection'
+  | 'evidence'
+  | 'maintenance';
+
 function ensureSeeded(): AppNotification[] {
   const current = readStorage<AppNotification[] | null>(STORAGE_KEYS.NOTIFICATIONS, null);
-  if (current === null) {
+  if (!Array.isArray(current)) {
     writeStorage(STORAGE_KEYS.NOTIFICATIONS, MOCK_NOTIFICATIONS);
     return MOCK_NOTIFICATIONS;
   }
@@ -15,6 +23,26 @@ function ensureSeeded(): AppNotification[] {
 function notifyListeners(): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('rentsafe:notifications-updated'));
+  }
+}
+
+export function filterNotifications(
+  items: AppNotification[],
+  filter: NotificationFilter
+): AppNotification[] {
+  switch (filter) {
+    case 'unread':
+      return items.filter((n) => !n.read);
+    case 'deposit':
+      return items.filter((n) => n.type === 'deposit');
+    case 'inspection':
+      return items.filter((n) => n.type === 'inspection' || n.type === 'acknowledgement');
+    case 'evidence':
+      return items.filter((n) => n.type === 'evidence');
+    case 'maintenance':
+      return items.filter((n) => n.type === 'maintenance');
+    default:
+      return items;
   }
 }
 
@@ -38,8 +66,21 @@ export const notificationService = {
     title: string;
     message: string;
     link?: string;
+    entityId?: string;
   }): ApiResponse<AppNotification> {
     const all = ensureSeeded();
+    const duplicate = all.find(
+      (n) =>
+        !n.read &&
+        n.type === payload.type &&
+        n.title === payload.title &&
+        n.message === payload.message &&
+        (n.entityId || '') === (payload.entityId || '')
+    );
+    if (duplicate) {
+      return ok(duplicate, 'Duplicate unread notification prevented.');
+    }
+
     const item: AppNotification = {
       id: generateId('notif'),
       ...payload,
@@ -65,5 +106,13 @@ export const notificationService = {
     writeStorage(STORAGE_KEYS.NOTIFICATIONS, updated);
     notifyListeners();
     return ok(updated, 'All notifications marked as read.');
+  },
+
+  remove(id: string): ApiResponse<AppNotification[]> {
+    const all = ensureSeeded();
+    const updated = all.filter((n) => n.id !== id);
+    writeStorage(STORAGE_KEYS.NOTIFICATIONS, updated);
+    notifyListeners();
+    return ok(updated, 'Notification deleted.');
   },
 };

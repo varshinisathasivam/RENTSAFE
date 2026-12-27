@@ -198,6 +198,7 @@ export type NotificationType =
   | 'rental'
   | 'inspection'
   | 'acknowledgement'
+  | 'evidence'
   | 'maintenance'
   | 'deposit'
   | 'system';
@@ -210,6 +211,7 @@ export interface AppNotification {
   title: string;
   message: string;
   link?: string;
+  entityId?: string;
   read: boolean;
   createdAt: string;
 }
