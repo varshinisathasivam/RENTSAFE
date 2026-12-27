@@ -50,13 +50,19 @@ export function DashboardScreen({ onNavigate }: { onNavigate: (tab: string) => v
           style={[styles.actionBtn, { backgroundColor: colors.primary }]}
           onPress={() => onNavigate('Inspections')}
         >
-          <Text style={styles.actionBtnText}>Inspection &amp; Evidence</Text>
+          <Text style={styles.actionBtnText}>Inspections</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.actionBtn, { backgroundColor: colors.primary }]}
+          onPress={() => onNavigate('Deposits')}
+        >
+          <Text style={styles.actionBtnText}>Deposits</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.actionBtn, { backgroundColor: colors.primary }]}
           onPress={() => onNavigate('Maintenance')}
         >
-          <Text style={styles.actionBtnText}>Maintenance ({openMaintenance})</Text>
+          <Text style={styles.actionBtnText}>Repairs ({openMaintenance})</Text>
         </TouchableOpacity>
       </View>
 

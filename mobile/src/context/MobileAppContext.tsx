@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
   DEMO_USERS,
+  INITIAL_DEPOSIT_CLAIMS,
   INITIAL_INSPECTIONS,
   INITIAL_MAINTENANCE,
   INITIAL_NOTIFICATIONS,
@@ -11,6 +12,8 @@ import {
 import type { ThemeMode } from '../theme';
 import type {
   ConditionRating,
+  DepositClaimStatus,
+  MobileDepositClaim,
   MobileEvidence,
   MobileInspection,
   MobileMaintenance,
@@ -20,6 +23,7 @@ import type {
   MobileUser,
   UserRole,
 } from '../types';
+import { applyManagerClaimStatus, applyTenantClaimResponse } from '../utils/depositRules';
 import { isNonEmptyArray, isPlainObject, isValidMobileEmail, sanitizeMobileText } from '../utils/validation';
 
 const STORAGE_KEY = 'rentsafe_mobile_state_v1';
@@ -36,6 +40,7 @@ interface MobileStateContextValue {
   inspections: MobileInspection[];
   evidence: MobileEvidence[];
   maintenance: MobileMaintenance[];
+  depositClaims: MobileDepositClaim[];
   notifications: MobileNotification[];
   login: (email: string, password: string) => { success: boolean; message?: string };
   loginDemo: (role: UserRole) => void;
@@ -51,6 +56,16 @@ interface MobileStateContextValue {
   addEvidence: (item: Omit<MobileEvidence, 'id' | 'uploadedAt'>) => void;
   createMaintenance: (item: Omit<MobileMaintenance, 'id' | 'status' | 'createdAt'>) => void;
   cycleMaintenanceStatus: (id: string) => void;
+  respondToDepositClaim: (
+    claimId: string,
+    decision: 'Approved' | 'Disputed',
+    note: string
+  ) => { success: boolean; message?: string };
+  updateDepositClaimStatus: (
+    claimId: string,
+    status: Exclude<DepositClaimStatus, 'Proposed'>,
+    note?: string
+  ) => { success: boolean; message?: string };
   markNotificationRead: (id: string) => void;
 }
 
@@ -67,6 +82,7 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
   const [inspections, setInspections] = useState<MobileInspection[]>(INITIAL_INSPECTIONS);
   const [evidence, setEvidence] = useState<MobileEvidence[]>([]);
   const [maintenance, setMaintenance] = useState<MobileMaintenance[]>(INITIAL_MAINTENANCE);
+  const [depositClaims, setDepositClaims] = useState<MobileDepositClaim[]>(INITIAL_DEPOSIT_CLAIMS);
   const [notifications, setNotifications] = useState<MobileNotification[]>(INITIAL_NOTIFICATIONS);
 
   useEffect(() => {
@@ -100,6 +116,9 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
         if (Array.isArray(parsed.maintenance)) {
           setMaintenance(parsed.maintenance as MobileMaintenance[]);
         }
+        if (Array.isArray(parsed.depositClaims)) {
+          setDepositClaims(parsed.depositClaims as MobileDepositClaim[]);
+        }
         if (Array.isArray(parsed.notifications)) {
           setNotifications(parsed.notifications as MobileNotification[]);
         }
@@ -118,11 +137,20 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
     if (loading) return;
     AsyncStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ user, theme, users, inspections, evidence, maintenance, notifications })
+      JSON.stringify({
+        user,
+        theme,
+        users,
+        inspections,
+        evidence,
+        maintenance,
+        depositClaims,
+        notifications,
+      })
     )
       .then(() => setStorageError(null))
       .catch(() => setStorageError('Unable to save local demo changes.'));
-  }, [loading, user, theme, users, inspections, evidence, maintenance, notifications]);
+  }, [loading, user, theme, users, inspections, evidence, maintenance, depositClaims, notifications]);
 
   const setTheme = (mode: ThemeMode) => setThemeState(mode);
   const toggleTheme = () => setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
@@ -253,6 +281,54 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  const respondToDepositClaim = (
+    claimId: string,
+    decision: 'Approved' | 'Disputed',
+    note: string
+  ) => {
+    if (!user) return { success: false, message: 'Sign in required.' };
+    const target = depositClaims.find((c) => c.id === claimId);
+    if (!target) return { success: false, message: 'Deposit claim not found.' };
+    const res = applyTenantClaimResponse(target, user, decision, note);
+    if (!res.success || !res.updated) return { success: false, message: res.message };
+    setDepositClaims((prev) => prev.map((c) => (c.id === claimId ? res.updated! : c)));
+    setNotifications((prev) => [
+      {
+        id: `n-${Date.now()}`,
+        title: `Deposit Claim ${decision}`,
+        message: `${user.name} marked "${target.title}" as ${decision}.`,
+        read: false,
+        createdAt: res.updated!.updatedAt,
+      },
+      ...prev,
+    ]);
+    return { success: true, message: `Claim marked as ${decision}.` };
+  };
+
+  const updateDepositClaimStatus = (
+    claimId: string,
+    status: Exclude<DepositClaimStatus, 'Proposed'>,
+    note?: string
+  ) => {
+    if (!user) return { success: false, message: 'Sign in required.' };
+    const target = depositClaims.find((c) => c.id === claimId);
+    if (!target) return { success: false, message: 'Deposit claim not found.' };
+    const res = applyManagerClaimStatus(target, user, status, note);
+    if (!res.success || !res.updated) return { success: false, message: res.message };
+    setDepositClaims((prev) => prev.map((c) => (c.id === claimId ? res.updated! : c)));
+    setNotifications((prev) => [
+      {
+        id: `n-${Date.now()}`,
+        title: `Deposit Claim ${status}`,
+        message: `"${target.title}" (${target.propertyName}) is now ${status}.`,
+        read: false,
+        createdAt: res.updated!.updatedAt,
+      },
+      ...prev,
+    ]);
+    return { success: true, message: `Claim marked as ${status}.` };
+  };
+
   const markNotificationRead = (id: string) => {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
   };
@@ -271,6 +347,7 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
         inspections,
         evidence,
         maintenance,
+        depositClaims,
         notifications,
         login,
         loginDemo,
@@ -281,6 +358,8 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
         addEvidence,
         createMaintenance,
         cycleMaintenanceStatus,
+        respondToDepositClaim,
+        updateDepositClaimStatus,
         markNotificationRead,
       }}
     >
