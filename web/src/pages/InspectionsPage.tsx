@@ -4,9 +4,11 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
+  Download,
   Edit2,
   Eye,
   Plus,
+  Printer,
   Send,
   Trash2,
 } from 'lucide-react';
@@ -22,6 +24,12 @@ import {
   Textarea,
 } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
+import { agreementService } from '../services/agreementService';
+import { evidenceService } from '../services/evidenceService';
+import {
+  buildInspectionConditionSummary,
+  exportInspectionConditionPDF,
+} from '../services/inspectionReportService';
 import { inspectionService } from '../services/inspectionService';
 import { propertyService } from '../services/propertyService';
 import { rentalService } from '../services/rentalService';
@@ -78,6 +86,13 @@ export function InspectionsPage() {
   const [inspections, setInspections] = useState<Inspection[]>(() => inspectionService.list().data);
   const properties = useMemo(() => propertyService.list().data, []);
   const rentals = useMemo(() => rentalService.list().data, []);
+  const agreements = useMemo(() => agreementService.list().data, []);
+  const allEvidence = useMemo(() => evidenceService.list().data, [inspections]);
+
+  const summary = useMemo(
+    () => buildInspectionConditionSummary(inspections),
+    [inspections]
+  );
 
   const [typeFilter, setTypeFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
@@ -89,6 +104,7 @@ export function InspectionsPage() {
   const [title, setTitle] = useState('');
   const [type, setType] = useState<InspectionType>('Move-In');
   const [rentalId, setRentalId] = useState(rentals[0]?.id || '');
+  const [agreementId, setAgreementId] = useState('');
   const [scheduledDate, setScheduledDate] = useState('2026-12-26');
   const [overallNotes, setOverallNotes] = useState('');
   const [rooms, setRooms] = useState<InspectionRoom[]>([createDefaultRoom('Living Room')]);
@@ -114,6 +130,7 @@ export function InspectionsPage() {
     setEditingId(null);
     setType(presetType);
     setRentalId(defaultRental?.id || '');
+    setAgreementId('');
     setTitle(
       defaultRental
         ? `${defaultRental.propertyName} ${defaultRental.unitNumber} — ${presetType} Inspection`
@@ -131,6 +148,7 @@ export function InspectionsPage() {
     setEditingId(insp.id);
     setType(insp.type);
     setRentalId(insp.rentalId);
+    setAgreementId(insp.agreementId || '');
     setTitle(insp.title);
     setScheduledDate(insp.scheduledDate);
     setOverallNotes(insp.overallNotes);
@@ -212,6 +230,7 @@ export function InspectionsPage() {
 
     const rental = rentals.find((r) => r.id === rentalId);
     const prop = properties.find((p) => p.id === rental?.propertyId);
+    const agreement = agreements.find((a) => a.id === agreementId);
 
     const payload = {
       title: title.trim(),
@@ -219,6 +238,8 @@ export function InspectionsPage() {
       propertyId: rental?.propertyId || prop?.id || 'prop-1',
       propertyName: rental?.propertyName || prop?.name || 'Property',
       rentalId,
+      agreementId: agreement?.id || undefined,
+      agreementTitle: agreement?.title || undefined,
       unitNumber: rental?.unitNumber || 'Unit 1',
       inspectorId: user.id,
       inspectorName: user.name,
@@ -283,6 +304,32 @@ export function InspectionsPage() {
             </Button>
           </div>
         )}
+      </div>
+
+      {/* Condition Summary Dashboard */}
+      <div className="no-print grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <Card padding="sm">
+          <p className="text-[11px] font-medium text-slate-500">Total Inspections</p>
+          <p className="mt-1 text-xl font-bold text-slate-900">{summary.total}</p>
+        </Card>
+        <Card padding="sm">
+          <p className="text-[11px] font-medium text-blue-700">Move-In / Move-Out</p>
+          <p className="mt-1 text-xl font-bold text-blue-700">
+            {summary.moveIn} / {summary.moveOut}
+          </p>
+        </Card>
+        <Card padding="sm">
+          <p className="text-[11px] font-medium text-emerald-700">Confirmed</p>
+          <p className="mt-1 text-xl font-bold text-emerald-700">{summary.confirmed}</p>
+        </Card>
+        <Card padding="sm">
+          <p className="text-[11px] font-medium text-amber-700">Pending / In Progress</p>
+          <p className="mt-1 text-xl font-bold text-amber-700">{summary.pending}</p>
+        </Card>
+        <Card padding="sm">
+          <p className="text-[11px] font-medium text-rose-700">Disputed</p>
+          <p className="mt-1 text-xl font-bold text-rose-700">{summary.disputed}</p>
+        </Card>
       </div>
 
       <Card padding="sm">
@@ -476,6 +523,18 @@ export function InspectionsPage() {
                 value: r.id,
                 label: `${r.propertyName} (${r.unitNumber}) — ${r.tenantName}`,
               }))}
+            />
+            <Select
+              label="Linked Rental Agreement (Optional)"
+              value={agreementId}
+              onChange={(e) => setAgreementId(e.target.value)}
+              options={[
+                { value: '', label: 'None' },
+                ...agreements.map((a) => ({
+                  value: a.id,
+                  label: `${a.title} (${a.status})`,
+                })),
+              ]}
             />
             <Textarea
               label="Overall Notes"
@@ -715,10 +774,17 @@ export function InspectionsPage() {
         {viewing && (
           <div className="space-y-4 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-              <p className="text-xs text-slate-600">
-                Inspector: <strong>{viewing.inspectorName}</strong> • Scheduled:{' '}
-                {formatDate(viewing.scheduledDate)}
-              </p>
+              <div className="space-y-0.5 text-xs text-slate-600">
+                <p>
+                  Inspector: <strong>{viewing.inspectorName}</strong> • Scheduled:{' '}
+                  {formatDate(viewing.scheduledDate)}
+                </p>
+                {viewing.agreementTitle && (
+                  <p>
+                    Linked Agreement: <strong>{viewing.agreementTitle}</strong>
+                  </p>
+                )}
+              </div>
               <div className="flex gap-2">
                 <Badge tone="blue">{viewing.type}</Badge>
                 <Badge tone={statusTone(viewing.status)}>{viewing.status}</Badge>
@@ -731,34 +797,109 @@ export function InspectionsPage() {
               </div>
             )}
 
-            <div className="space-y-3">
-              {viewing.rooms.map((r) => (
-                <div key={r.id} className="rounded-xl border border-slate-200 p-4">
-                  <div className="flex items-center justify-between">
-                    <h4 className="font-semibold text-slate-900">
-                      {r.name} ({r.category})
-                    </h4>
-                    <Badge tone={statusTone(r.condition)}>{r.condition}</Badge>
-                  </div>
-                  {r.notes && <p className="mt-1 text-xs text-slate-600">{r.notes}</p>}
-                  <ul className="mt-3 space-y-1.5">
-                    {r.items.map((it) => (
-                      <li key={it.id} className="flex items-center justify-between text-xs">
-                        <span className="flex items-center gap-1.5 text-slate-700">
-                          <CheckCircle2
-                            className={`h-3.5 w-3.5 ${
-                              it.completed ? 'text-emerald-600' : 'text-slate-300'
-                            }`}
-                          />
-                          {it.label}
-                          {it.notes && <span className="text-slate-400">— {it.notes}</span>}
-                        </span>
-                        <Badge tone={statusTone(it.condition)}>{it.condition}</Badge>
-                      </li>
-                    ))}
-                  </ul>
+            {/* Confirmation Statuses */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-slate-700">Tenant Confirmation</span>
+                  <Badge tone={statusTone(viewing.tenantAck.status)}>
+                    {viewing.tenantAck.status}
+                  </Badge>
                 </div>
-              ))}
+                {viewing.tenantAck.comment && (
+                  <p className="mt-1 italic text-slate-600">"{viewing.tenantAck.comment}"</p>
+                )}
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-slate-700">Owner Confirmation</span>
+                  <Badge tone={statusTone(viewing.ownerAck.status)}>
+                    {viewing.ownerAck.status}
+                  </Badge>
+                </div>
+                {viewing.ownerAck.comment && (
+                  <p className="mt-1 italic text-slate-600">"{viewing.ownerAck.comment}"</p>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {viewing.rooms.map((r) => {
+                const roomPhotos = allEvidence.filter(
+                  (ev) => ev.inspectionId === viewing.id && ev.roomId === r.id
+                );
+                return (
+                  <div key={r.id} className="rounded-xl border border-slate-200 p-4">
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-semibold text-slate-900">
+                        {r.name} ({r.category})
+                      </h4>
+                      <Badge tone={statusTone(r.condition)}>{r.condition}</Badge>
+                    </div>
+                    {r.notes && <p className="mt-1 text-xs text-slate-600">{r.notes}</p>}
+                    <ul className="mt-3 space-y-1.5">
+                      {r.items.map((it) => (
+                        <li key={it.id} className="flex items-center justify-between text-xs">
+                          <span className="flex items-center gap-1.5 text-slate-700">
+                            <CheckCircle2
+                              className={`h-3.5 w-3.5 ${
+                                it.completed ? 'text-emerald-600' : 'text-slate-300'
+                              }`}
+                            />
+                            {it.label}
+                            {it.notes && <span className="text-slate-400">— {it.notes}</span>}
+                          </span>
+                          <Badge tone={statusTone(it.condition)}>{it.condition}</Badge>
+                        </li>
+                      ))}
+                    </ul>
+                    {roomPhotos.length > 0 && (
+                      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        {roomPhotos.map((ev) => (
+                          <div
+                            key={ev.id}
+                            className="overflow-hidden rounded-lg border border-slate-200"
+                          >
+                            <img
+                              src={ev.previewDataUrl}
+                              alt={ev.description}
+                              className="h-20 w-full object-cover"
+                            />
+                            <p className="truncate p-1 text-[10px] text-slate-500">
+                              {ev.description}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="no-print flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-3">
+              <Button
+                size="sm"
+                variant="outline"
+                icon={<Printer className="h-4 w-4" />}
+                onClick={() => window.print()}
+              >
+                Print Report
+              </Button>
+              <Button
+                size="sm"
+                icon={<Download className="h-4 w-4" />}
+                onClick={async () => {
+                  try {
+                    await exportInspectionConditionPDF(viewing, allEvidence);
+                    notify('success', 'Condition report PDF downloaded.');
+                  } catch {
+                    notify('error', 'Failed to export condition report PDF.');
+                  }
+                }}
+              >
+                Download PDF Report
+              </Button>
             </div>
           </div>
         )}
