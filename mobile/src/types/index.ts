@@ -162,3 +162,67 @@ export interface MobileRentalAgreement {
   createdAt: string;
   updatedAt: string;
 }
+
+export type MobileDeductionCategory =
+  | 'Property Damage'
+  | 'Cleaning'
+  | 'Maintenance'
+  | 'Unpaid Rent'
+  | 'Utility Bills'
+  | 'Other';
+
+export type MobileDeductionStatus =
+  | 'Pending Review'
+  | 'Accepted'
+  | 'Disputed'
+  | 'Owner Responded'
+  | 'Resolved';
+
+export type MobileSettlementStatus =
+  | 'Draft'
+  | 'Pending Tenant Review'
+  | 'In Dispute'
+  | 'Resolved'
+  | 'Finalized';
+
+export interface MobileSettlementHistoryEvent {
+  id: string;
+  action: string;
+  actorName: string;
+  actorRole: UserRole;
+  note?: string;
+  timestamp: string;
+}
+
+export interface MobileSettlementDeduction {
+  id: string;
+  title: string;
+  category: MobileDeductionCategory;
+  description: string;
+  amount: number;
+  evidenceUri?: string;
+  status: MobileDeductionStatus;
+  disputeReason?: string;
+  disputeEvidenceUri?: string;
+  ownerResponse?: string;
+  ownerAcceptedDispute?: boolean;
+}
+
+export interface MobileDepositSettlement {
+  id: string;
+  propertyName: string;
+  unitNumber: string;
+  rentalId: string;
+  tenantId: string;
+  tenantName: string;
+  ownerId: string;
+  ownerName: string;
+  securityDeposit: number;
+  moveOutDate: string;
+  notes?: string;
+  deductions: MobileSettlementDeduction[];
+  status: MobileSettlementStatus;
+  history: MobileSettlementHistoryEvent[];
+  createdAt: string;
+  updatedAt: string;
+}

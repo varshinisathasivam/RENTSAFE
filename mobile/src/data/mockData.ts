@@ -1,5 +1,6 @@
 import type {
   MobileDepositClaim,
+  MobileDepositSettlement,
   MobileInspection,
   MobileMaintenance,
   MobileNotification,
@@ -267,5 +268,60 @@ export const INITIAL_AGREEMENTS: MobileRentalAgreement[] = [
     status: 'Pending Signature',
     createdAt: '2026-01-25',
     updatedAt: '2026-01-25',
+  },
+];
+
+export const INITIAL_SETTLEMENTS: MobileDepositSettlement[] = [
+  {
+    id: 'set-1',
+    propertyName: 'Oakwood Residences',
+    unitNumber: 'Unit 4B',
+    rentalId: 'rent-1',
+    tenantId: 'usr-tenant-1',
+    tenantName: 'Alex Morgan',
+    ownerId: 'usr-owner-1',
+    ownerName: 'Daniel Vance',
+    securityDeposit: 2250,
+    moveOutDate: '2026-12-31',
+    notes: 'End-of-lease deposit settlement worksheet (demo record).',
+    deductions: [
+      {
+        id: 'ded-1',
+        title: 'Deep Kitchen Cleaning',
+        category: 'Cleaning',
+        description: 'Range hood degreasing and oven interior cleaning.',
+        amount: 140,
+        status: 'Pending Review',
+      },
+      {
+        id: 'ded-2',
+        title: 'Kitchen Cabinet Hinge Repair',
+        category: 'Property Damage',
+        description: 'Lower-left cabinet hinge replacement estimate.',
+        amount: 120,
+        status: 'Disputed',
+        disputeReason: 'Hinge was already loose during move-in walkthrough.',
+      },
+    ],
+    status: 'In Dispute',
+    history: [
+      {
+        id: 'sh-1',
+        action: 'Settlement created',
+        actorName: 'Daniel Vance',
+        actorRole: 'owner',
+        timestamp: '2026-12-22',
+      },
+      {
+        id: 'sh-2',
+        action: 'Tenant disputed "Kitchen Cabinet Hinge Repair"',
+        actorName: 'Alex Morgan',
+        actorRole: 'tenant',
+        note: 'Hinge was already loose during move-in walkthrough.',
+        timestamp: '2026-12-23',
+      },
+    ],
+    createdAt: '2026-12-22',
+    updatedAt: '2026-12-23',
   },
 ];

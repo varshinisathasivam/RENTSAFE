@@ -13,6 +13,7 @@ import { AgreementsScreen } from './src/screens/AgreementsScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { DashboardScreen } from './src/screens/DashboardScreen';
 import { DepositProtectionScreen } from './src/screens/DepositProtectionScreen';
+import { DepositSettlementsScreen } from './src/screens/DepositSettlementsScreen';
 import { InspectionEvidenceScreen } from './src/screens/InspectionEvidenceScreen';
 import { MaintenanceScreen } from './src/screens/MaintenanceScreen';
 import { NotificationsProfileScreen } from './src/screens/NotificationsProfileScreen';
@@ -81,6 +82,7 @@ function MainShell() {
         {activeTab === 'Agreements' && <AgreementsScreen />}
         {activeTab === 'Inspections' && <InspectionEvidenceScreen />}
         {activeTab === 'Deposits' && <DepositProtectionScreen />}
+        {activeTab === 'Settlements' && <DepositSettlementsScreen />}
         {activeTab === 'Maintenance' && <MaintenanceScreen />}
         {activeTab === 'Profile' && <NotificationsProfileScreen onNavigate={setActiveTab} />}
       </View>

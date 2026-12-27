@@ -203,6 +203,7 @@ export type NotificationType =
   | 'evidence'
   | 'maintenance'
   | 'deposit'
+  | 'settlement'
   | 'agreement'
   | 'system';
 
@@ -298,6 +299,72 @@ export interface RentalAgreement {
   updatedAt: string;
 }
 
+export type DeductionCategory =
+  | 'Property Damage'
+  | 'Cleaning'
+  | 'Maintenance'
+  | 'Unpaid Rent'
+  | 'Utility Bills'
+  | 'Other';
+
+export type DeductionStatus =
+  | 'Pending Review'
+  | 'Accepted'
+  | 'Disputed'
+  | 'Owner Responded'
+  | 'Resolved';
+
+export type SettlementStatus =
+  | 'Draft'
+  | 'Pending Tenant Review'
+  | 'In Dispute'
+  | 'Finalized';
+
+export interface SettlementHistoryEvent {
+  id: string;
+  action: string;
+  actorName: string;
+  actorRole: UserRole;
+  note?: string;
+  timestamp: string;
+}
+
+export interface SettlementDeduction {
+  id: string;
+  title: string;
+  category: DeductionCategory;
+  description: string;
+  amount: number;
+  evidenceDataUrl?: string;
+  status: DeductionStatus;
+  disputeReason?: string;
+  tenantEvidenceDataUrl?: string;
+  ownerResponse?: string;
+  resolvedOutcome?: 'accepted_dispute' | 'rejected_dispute';
+  history: SettlementHistoryEvent[];
+}
+
+export interface DepositSettlement {
+  id: string;
+  propertyId: string;
+  propertyName: string;
+  unitNumber: string;
+  agreementId?: string;
+  agreementTitle?: string;
+  tenantId: string;
+  tenantName: string;
+  ownerId: string;
+  ownerName: string;
+  securityDeposit: number;
+  moveOutDate: string;
+  notes: string;
+  deductions: SettlementDeduction[];
+  status: SettlementStatus;
+  history: SettlementHistoryEvent[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ActivityLog {
   id: string;
   action: string;
@@ -308,6 +375,7 @@ export interface ActivityLog {
     | 'evidence'
     | 'maintenance'
     | 'deposit'
+    | 'settlement'
     | 'agreement'
     | 'auth';
   entityId: string;

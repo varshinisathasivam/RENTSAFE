@@ -14,6 +14,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  Scale,
   ShieldCheck,
   Sun,
   UserCircle,
@@ -92,6 +93,12 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Deposit Protection',
     to: '/deposit-protection',
     icon: <ShieldCheck className="h-4 w-4" />,
+    roles: ['tenant', 'owner', 'manager', 'admin'],
+  },
+  {
+    label: 'Settlements & Disputes',
+    to: '/settlements',
+    icon: <Scale className="h-4 w-4" />,
     roles: ['tenant', 'owner', 'manager', 'admin'],
   },
   {

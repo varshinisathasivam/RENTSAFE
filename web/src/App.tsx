@@ -13,6 +13,7 @@ import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
 import { ComparisonPage } from './pages/ComparisonPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { DepositProtectionPage } from './pages/DepositProtectionPage';
+import { DepositSettlementsPage } from './pages/DepositSettlementsPage';
 import { EvidencePage } from './pages/EvidencePage';
 import { InspectionsPage } from './pages/InspectionsPage';
 import { MaintenancePage } from './pages/MaintenancePage';
@@ -52,6 +53,7 @@ export function AppRoutes() {
       <Route path="/maintenance" element={<ProtectedRoute><MaintenancePage /></ProtectedRoute>} />
       <Route path="/comparison" element={<ProtectedRoute><ComparisonPage /></ProtectedRoute>} />
       <Route path="/deposit-protection" element={<ProtectedRoute><DepositProtectionPage /></ProtectedRoute>} />
+      <Route path="/settlements" element={<ProtectedRoute><DepositSettlementsPage /></ProtectedRoute>} />
       <Route path="/reports" element={<ProtectedRoute><ReportsPage /></ProtectedRoute>} />
       <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
       <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />

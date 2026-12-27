@@ -9,6 +9,7 @@ export const STORAGE_KEYS = {
   EVIDENCE: `${PREFIX}evidence`,
   MAINTENANCE: `${PREFIX}maintenance`,
   DEPOSIT_CLAIMS: `${PREFIX}deposit_claims`,
+  SETTLEMENTS: `${PREFIX}settlements`,
   AGREEMENTS: `${PREFIX}agreements`,
   NOTIFICATIONS: `${PREFIX}notifications`,
   ACTIVITIES: `${PREFIX}activities`,
