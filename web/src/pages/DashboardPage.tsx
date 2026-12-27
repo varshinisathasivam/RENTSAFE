@@ -78,6 +78,16 @@ export function DashboardPage() {
       });
     });
 
+    const inspectionCompletionPct =
+      inspections.length > 0
+        ? Math.round((completedInspections.length / inspections.length) * 100)
+        : 0;
+    const maintenanceResolvedCount = maintenance.filter((m) => m.status === 'Completed').length;
+    const maintenanceResolvedPct =
+      maintenance.length > 0
+        ? Math.round((maintenanceResolvedCount / maintenance.length) * 100)
+        : 0;
+
     return {
       properties,
       rentals,
@@ -90,6 +100,9 @@ export function DashboardPage() {
       notifications,
       activities,
       upcomingTasks,
+      inspectionCompletionPct,
+      maintenanceResolvedCount,
+      maintenanceResolvedPct,
     };
   }, [user]);
 
@@ -136,7 +149,7 @@ export function DashboardPage() {
   return (
     <div className="space-y-6">
       {/* Header & Quick Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="rs-animate-fade-up flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             {getRoleLabel(user.role)} Dashboard
@@ -149,12 +162,12 @@ export function DashboardPage() {
         <div className="flex flex-wrap gap-2">
           {(user.role === 'owner' || user.role === 'manager' || user.role === 'admin') && (
             <>
-              <Link to="/properties">
+              <Link to="/properties" className="rs-quick-action rounded-lg">
                 <Button size="sm" variant="outline" icon={<Plus className="h-4 w-4" />}>
                   Add Property
                 </Button>
               </Link>
-              <Link to="/inspections">
+              <Link to="/inspections" className="rs-quick-action rounded-lg">
                 <Button size="sm" icon={<ClipboardCheck className="h-4 w-4" />}>
                   New Inspection
                 </Button>
@@ -163,19 +176,19 @@ export function DashboardPage() {
           )}
           {user.role === 'tenant' && (
             <>
-              <Link to="/acknowledgements">
+              <Link to="/acknowledgements" className="rs-quick-action rounded-lg">
                 <Button size="sm" variant="outline" icon={<CheckCircle2 className="h-4 w-4" />}>
                   Review Acknowledgements
                 </Button>
               </Link>
-              <Link to="/maintenance">
+              <Link to="/maintenance" className="rs-quick-action rounded-lg">
                 <Button size="sm" icon={<Wrench className="h-4 w-4" />}>
                   Request Maintenance
                 </Button>
               </Link>
             </>
           )}
-          <Link to="/evidence">
+          <Link to="/evidence" className="rs-quick-action rounded-lg">
             <Button size="sm" variant="secondary" icon={<Camera className="h-4 w-4" />}>
               Upload Evidence
             </Button>
@@ -185,25 +198,76 @@ export function DashboardPage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        {stats.map((s) => (
-          <Link key={s.label} to={s.to} className="block">
-            <Card className="transition-all hover:border-blue-300 hover:shadow-sm">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-slate-500">{s.label}</p>
-                  <p className="mt-1.5 text-2xl font-bold text-slate-900">{s.value}</p>
+        {stats.map((s, idx) => (
+          <Link
+            key={s.label}
+            to={s.to}
+            className="rs-animate-fade-up block rounded-xl"
+            style={{ animationDelay: `${idx * 65}ms` }}
+          >
+            <div
+              className="rs-animate-float"
+              style={{ animationDelay: `${idx * 0.45}s` }}
+            >
+              <Card className="rs-card-lift group hover:border-blue-300">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-medium text-slate-500">{s.label}</p>
+                    <p className="mt-1.5 text-2xl font-bold text-slate-900">{s.value}</p>
+                  </div>
+                  <div
+                    className={`flex h-10 w-10 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-110 ${s.bg}`}
+                  >
+                    {s.icon}
+                  </div>
                 </div>
-                <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${s.bg}`}>
-                  {s.icon}
-                </div>
-              </div>
-            </Card>
+              </Card>
+            </div>
           </Link>
         ))}
       </div>
 
+      {/* Animated Progress Summary */}
+      <div
+        className="rs-animate-fade-up grid grid-cols-1 gap-4 md:grid-cols-2"
+        style={{ animationDelay: '220ms' }}
+      >
+        <Card padding="sm" className="rs-card-lift">
+          <div className="mb-2 flex items-center justify-between text-xs">
+            <span className="font-semibold text-slate-700">Inspection Completion</span>
+            <span className="font-bold text-blue-700">
+              {data.completedInspections.length}/{data.inspections.length} ({data.inspectionCompletionPct}%)
+            </span>
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+            <div
+              className="rs-progress-bar h-full rounded-full bg-blue-700"
+              style={{ width: `${data.inspectionCompletionPct}%`, animationDelay: '300ms' }}
+            />
+          </div>
+        </Card>
+
+        <Card padding="sm" className="rs-card-lift">
+          <div className="mb-2 flex items-center justify-between text-xs">
+            <span className="font-semibold text-slate-700">Maintenance Resolution</span>
+            <span className="font-bold text-emerald-700">
+              {data.maintenanceResolvedCount}/{data.maintenance.length} ({data.maintenanceResolvedPct}%)
+            </span>
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+            <div
+              className="rs-progress-bar h-full rounded-full bg-emerald-600"
+              style={{ width: `${data.maintenanceResolvedPct}%`, animationDelay: '380ms' }}
+            />
+          </div>
+        </Card>
+      </div>
+
       {/* Main Grid: Upcoming Tasks, Notifications, Recent Activity */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div
+        className="rs-animate-fade-up grid grid-cols-1 gap-6 lg:grid-cols-3"
+        style={{ animationDelay: '280ms' }}
+      >
         <Card>
           <CardHeader
             title="Upcoming Tasks"
@@ -221,7 +285,7 @@ export function DashboardPage() {
               {data.upcomingTasks.slice(0, 5).map((task) => (
                 <li
                   key={task.id}
-                  className="flex items-start justify-between gap-3 rounded-lg border border-slate-100 bg-slate-50 p-3"
+                  className="rs-property-card flex items-start justify-between gap-3 rounded-lg border border-slate-100 bg-slate-50 p-3"
                 >
                   <div className="min-w-0">
                     <Link
@@ -253,15 +317,22 @@ export function DashboardPage() {
             <p className="text-sm text-slate-500">No notifications yet.</p>
           ) : (
             <ul className="space-y-3">
-              {data.notifications.slice(0, 4).map((n) => (
+              {data.notifications.slice(0, 4).map((n, idx) => (
                 <li
                   key={n.id}
-                  className={`rounded-lg border p-3 ${
+                  style={{ animationDelay: `${320 + idx * 70}ms` }}
+                  className={`rs-notif-item rounded-lg border p-3 ${
                     n.read ? 'border-slate-100 bg-white' : 'border-blue-100 bg-blue-50/50'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
+                      {!n.read && (
+                        <span
+                          className="rs-unread-dot inline-block h-2 w-2 rounded-full bg-blue-700"
+                          aria-hidden="true"
+                        />
+                      )}
                       <Bell className="h-3.5 w-3.5 text-blue-700" />
                       {n.title}
                     </span>
@@ -299,7 +370,10 @@ export function DashboardPage() {
       </div>
 
       {/* Recent Properties & Rentals */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div
+        className="rs-animate-fade-up grid grid-cols-1 gap-6 lg:grid-cols-2"
+        style={{ animationDelay: '360ms' }}
+      >
         <Card>
           <CardHeader
             title="Recent Properties"
@@ -311,16 +385,19 @@ export function DashboardPage() {
           />
           <div className="space-y-3">
             {data.properties.slice(0, 4).map((p) => (
-              <div
+              <Link
                 key={p.id}
-                className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 p-3"
+                to="/properties"
+                className="rs-property-card flex items-center justify-between gap-3 rounded-lg border border-slate-100 p-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <img
-                    src={p.imageUrl}
-                    alt={p.name}
-                    className="h-11 w-14 rounded-md object-cover border border-slate-200 shrink-0"
-                  />
+                  <div className="h-11 w-14 shrink-0 overflow-hidden rounded-md border border-slate-200">
+                    <img
+                      src={p.imageUrl}
+                      alt={p.name}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-900">{p.name}</p>
                     <p className="truncate text-xs text-slate-500">
@@ -329,7 +406,7 @@ export function DashboardPage() {
                   </div>
                 </div>
                 <Badge tone={statusTone(p.status)}>{p.status}</Badge>
-              </div>
+              </Link>
             ))}
           </div>
         </Card>
@@ -345,9 +422,10 @@ export function DashboardPage() {
           />
           <div className="space-y-3">
             {data.rentals.slice(0, 4).map((r) => (
-              <div
+              <Link
                 key={r.id}
-                className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 p-3"
+                to="/rentals"
+                className="rs-property-card flex items-center justify-between gap-3 rounded-lg border border-slate-100 p-3"
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-slate-900">
@@ -359,7 +437,7 @@ export function DashboardPage() {
                   </p>
                 </div>
                 <Badge tone={statusTone(r.status)}>{r.status}</Badge>
-              </div>
+              </Link>
             ))}
           </div>
         </Card>

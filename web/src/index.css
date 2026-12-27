@@ -206,6 +206,225 @@ textarea {
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
+/* =====================================================================
+   RENTSAFE Dashboard Floating Animation & Interactive Motion System
+   ===================================================================== */
+@keyframes rs-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rs-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes rs-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes rs-pulse-ring {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(29, 78, 216, 0.55);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 6px rgba(29, 78, 216, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(29, 78, 216, 0);
+  }
+}
+
+@keyframes rs-progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes rs-nav-indicator {
+  from {
+    opacity: 0;
+    transform: translateY(-50%) scaleY(0.3);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-50%) scaleY(1);
+  }
+}
+
+.rs-animate-fade-up {
+  animation: rs-fade-up 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rs-animate-float {
+  animation: rs-float 5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.rs-animate-float:hover {
+  animation-play-state: paused;
+}
+
+.rs-card-lift {
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s ease;
+}
+
+.rs-card-lift:hover {
+  transform: translateY(-5px) scale(1.015);
+  box-shadow: 0 12px 24px -8px rgba(15, 23, 42, 0.12),
+    0 4px 10px -4px rgba(29, 78, 216, 0.1);
+}
+
+.rs-card-lift:active {
+  transform: translateY(-1px) scale(0.99);
+}
+
+.dark .rs-card-lift:hover {
+  box-shadow: 0 14px 28px -8px rgba(2, 6, 23, 0.6),
+    0 4px 12px -4px rgba(59, 130, 246, 0.22);
+}
+
+.rs-quick-action {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s ease;
+}
+
+.rs-quick-action:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 16px -6px rgba(29, 78, 216, 0.28);
+}
+
+.rs-quick-action:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.rs-quick-action svg {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rs-quick-action:hover svg {
+  transform: scale(1.15) rotate(-4deg);
+}
+
+.rs-property-card {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.24s ease,
+    border-color 0.24s ease,
+    background-color 0.2s ease;
+}
+
+.rs-property-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(59, 130, 246, 0.5);
+  box-shadow: 0 10px 20px -10px rgba(29, 78, 216, 0.22);
+}
+
+.rs-property-card:active {
+  transform: translateY(-1px) scale(0.99);
+}
+
+.rs-property-card img {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rs-property-card:hover img {
+  transform: scale(1.08);
+}
+
+.rs-notif-item {
+  animation: rs-slide-in-right 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.rs-notif-item:hover {
+  transform: translateX(3px);
+  border-color: rgba(59, 130, 246, 0.45);
+  box-shadow: 0 4px 12px -6px rgba(29, 78, 216, 0.18);
+}
+
+.rs-unread-dot {
+  animation: rs-pulse-ring 2s ease-out infinite;
+}
+
+.rs-progress-bar {
+  transform-origin: left center;
+  animation: rs-progress-fill 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rs-nav-item {
+  position: relative;
+  transition: transform 0.18s ease, background-color 0.18s ease, color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.rs-nav-item:hover {
+  transform: translateX(3px);
+}
+
+.rs-nav-active-bar {
+  position: absolute;
+  left: -0.75rem;
+  top: 50%;
+  width: 3px;
+  height: 1.25rem;
+  border-radius: 0 9999px 9999px 0;
+  background-color: #1d4ed8;
+  animation: rs-nav-indicator 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dark .rs-nav-active-bar {
+  background-color: #60a5fa;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rs-animate-fade-up,
+  .rs-animate-float,
+  .rs-notif-item,
+  .rs-unread-dot,
+  .rs-progress-bar,
+  .rs-nav-active-bar {
+    animation: none !important;
+  }
+
+  .rs-card-lift,
+  .rs-quick-action,
+  .rs-quick-action svg,
+  .rs-property-card,
+  .rs-property-card img,
+  .rs-notif-item,
+  .rs-nav-item {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
 @media print {
   .no-print {
     display: none !important;

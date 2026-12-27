@@ -168,21 +168,26 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             to={item.to}
             onClick={() => setSidebarOpen(false)}
             className={({ isActive }) =>
-              `flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+              `rs-nav-item flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium ${
                 isActive
                   ? 'bg-blue-700 text-white shadow-xs'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`
             }
           >
-            <span className="flex items-center gap-2.5">
-              {item.icon}
-              <span>{item.label}</span>
-            </span>
-            {item.to === '/notifications' && unreadCount > 0 && (
-              <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                {unreadCount}
-              </span>
+            {({ isActive }) => (
+              <>
+                {isActive && <span className="rs-nav-active-bar" aria-hidden="true" />}
+                <span className="flex items-center gap-2.5">
+                  {item.icon}
+                  <span>{item.label}</span>
+                </span>
+                {item.to === '/notifications' && unreadCount > 0 && (
+                  <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                    {unreadCount}
+                  </span>
+                )}
+              </>
             )}
           </NavLink>
         ))}
@@ -253,7 +258,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
             >
               <Bell className="h-5 w-5" />
               {unreadCount > 0 && (
-                <span className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
+                <span className="rs-unread-dot absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
                   {unreadCount}
                 </span>
               )}
