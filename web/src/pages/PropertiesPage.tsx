@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Building2, Edit2, Eye, MapPin, Plus, Search, Trash2 } from 'lucide-react';
+import { Building2, Plus, Search } from 'lucide-react';
+import { PropertyCard } from '../components/PropertyCard';
 import {
   Badge,
   Button,
@@ -249,100 +250,38 @@ export function PropertiesPage() {
 
       {/* Grid */}
       {filtered.length === 0 ? (
-        <EmptyState
-          icon={<Building2 className="h-6 w-6" />}
-          title="No matching properties"
-          description="Try clearing your search filters or add a new property."
-          action={
-            canManage ? (
-              <Button icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
-                Add Property
-              </Button>
-            ) : undefined
-          }
-        />
+        <div
+          key={`empty-${statusFilter}-${typeFilter}-${search.trim()}`}
+          className="rs-prop-listing-enter"
+        >
+          <EmptyState
+            icon={<Building2 className="h-6 w-6" />}
+            title="No matching properties"
+            description="Try clearing your search filters or add a new property."
+            action={
+              canManage ? (
+                <Button icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
+                  Add Property
+                </Button>
+              ) : undefined
+            }
+          />
+        </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((prop) => (
-            <Card key={prop.id} padding="none" className="flex flex-col overflow-hidden">
-              <div className="relative h-44 bg-slate-100">
-                <img
-                  src={prop.imageUrl}
-                  alt={prop.name}
-                  className="h-full w-full object-cover"
-                />
-                <div className="absolute right-3 top-3">
-                  <Badge tone={statusTone(prop.status)}>{prop.status}</Badge>
-                </div>
-              </div>
-
-              <div className="flex flex-1 flex-col p-5">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h3 className="text-base font-semibold text-slate-900">{prop.name}</h3>
-                    <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
-                      <MapPin className="h-3.5 w-3.5 shrink-0" />
-                      {prop.address}, {prop.city}, {prop.state}
-                    </p>
-                  </div>
-                </div>
-
-                <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-slate-600">
-                  {prop.description || 'No description provided.'}
-                </p>
-
-                <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-2.5 text-center text-xs">
-                  <div>
-                    <span className="block text-slate-400">Rooms</span>
-                    <span className="font-semibold text-slate-800">{prop.rooms}</span>
-                  </div>
-                  <div>
-                    <span className="block text-slate-400">Available</span>
-                    <span className="font-semibold text-slate-800">
-                      {prop.availableUnits}/{prop.totalUnits}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-slate-400">Rent</span>
-                    <span className="font-semibold text-slate-800">
-                      {formatCurrency(prop.monthlyRentDefault)}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-4 flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    icon={<Eye className="h-3.5 w-3.5" />}
-                    onClick={() => setViewingProperty(prop)}
-                  >
-                    Details
-                  </Button>
-                  {canManage && (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        icon={<Edit2 className="h-3.5 w-3.5" />}
-                        onClick={() => openEdit(prop)}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                        icon={<Trash2 className="h-3.5 w-3.5" />}
-                        onClick={() => setDeletingProperty(prop)}
-                      >
-                        Delete
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </div>
-            </Card>
+        <div
+          key={`grid-${statusFilter}-${typeFilter}`}
+          className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
+        >
+          {filtered.map((prop, index) => (
+            <PropertyCard
+              key={prop.id}
+              property={prop}
+              index={index}
+              canManage={canManage}
+              onView={setViewingProperty}
+              onEdit={openEdit}
+              onDelete={setDeletingProperty}
+            />
           ))}
         </div>
       )}

@@ -437,3 +437,97 @@ textarea {
     color: #0f172a !important;
   }
 }
+
+/* =====================================================================
+   RENTSAFE Property Listing Cards – Floating & Interactive Motion
+   ===================================================================== */
+@keyframes rs-prop-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.rs-prop-listing-enter {
+  animation: rs-prop-enter 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rs-prop-listing-card {
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.24s ease;
+}
+
+@media (hover: hover) {
+  .rs-prop-listing-card:hover {
+    transform: translateY(-6px) scale(1.01);
+    border-color: rgba(59, 130, 246, 0.45);
+    box-shadow: 0 16px 32px -12px rgba(15, 23, 42, 0.14),
+      0 6px 14px -6px rgba(29, 78, 216, 0.12);
+  }
+
+  .dark .rs-prop-listing-card:hover {
+    border-color: rgba(96, 165, 250, 0.45);
+    box-shadow: 0 18px 34px -12px rgba(2, 6, 23, 0.7),
+      0 6px 16px -6px rgba(59, 130, 246, 0.24);
+  }
+
+  .rs-prop-listing-card:hover .rs-prop-listing-img {
+    transform: scale(1.07);
+  }
+
+  .rs-prop-listing-card:hover .rs-prop-badge {
+    transform: scale(1.06);
+    box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.18);
+  }
+
+  .rs-prop-meta-tile:hover {
+    background-color: rgba(29, 78, 216, 0.08);
+    transform: translateY(-1px);
+  }
+
+  .dark .rs-prop-meta-tile:hover {
+    background-color: rgba(59, 130, 246, 0.16);
+  }
+}
+
+.rs-prop-listing-card:active {
+  transform: translateY(-1px) scale(0.99);
+}
+
+.rs-prop-listing-img {
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.rs-prop-badge {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s ease;
+}
+
+.rs-prop-location {
+  transition: color 0.2s ease;
+}
+
+.rs-prop-meta-tile {
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rs-prop-listing-enter {
+    animation: none !important;
+  }
+
+  .rs-prop-listing-card,
+  .rs-prop-listing-img,
+  .rs-prop-badge,
+  .rs-prop-location,
+  .rs-prop-meta-tile {
+    transition: none !important;
+    transform: none !important;
+  }
+}
