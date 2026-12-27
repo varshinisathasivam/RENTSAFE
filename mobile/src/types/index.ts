@@ -72,10 +72,20 @@ export interface MobileMaintenance {
   createdAt: string;
 }
 
+export type MobileNotificationCategory =
+  | 'deposit'
+  | 'inspection'
+  | 'evidence'
+  | 'maintenance'
+  | 'system';
+
 export interface MobileNotification {
   id: string;
   title: string;
   message: string;
+  category?: MobileNotificationCategory;
+  targetTab?: string;
+  entityId?: string;
   read: boolean;
   createdAt: string;
 }

@@ -66,6 +66,16 @@ export const inspectionService = {
         title: 'Inspection Ready for Acknowledgement',
         message: `${newInspection.title} was submitted and awaits review.`,
         link: '/acknowledgements',
+        entityId: newInspection.id,
+      });
+    } else {
+      notificationService.push({
+        targetRoles: ['tenant', 'owner', 'manager'],
+        type: 'inspection',
+        title: `${newInspection.type} Inspection Scheduled`,
+        message: `${newInspection.title} scheduled for ${newInspection.scheduledDate}.`,
+        link: '/inspections',
+        entityId: newInspection.id,
       });
     }
     return ok(newInspection, 'Inspection created.');
