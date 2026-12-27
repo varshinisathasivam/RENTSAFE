@@ -1,5 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Alert,
   Image,
@@ -13,14 +13,29 @@ import {
 import { useMobileApp } from '../context/MobileAppContext';
 import { getThemeColors } from '../theme';
 import type { ConditionRating } from '../types';
+import { calculateMobileInspectionSummary } from '../utils/inspectionRules';
 
 const CONDITIONS: ConditionRating[] = ['Excellent', 'Good', 'Fair', 'Damaged'];
 
 export function InspectionEvidenceScreen() {
-  const { theme, inspections, evidence, toggleChecklistItem, updateItemCondition, addEvidence } =
-    useMobileApp();
+  const {
+    theme,
+    properties,
+    inspections,
+    evidence,
+    toggleChecklistItem,
+    updateItemCondition,
+    addInspection,
+    addCustomChecklistItem,
+    addEvidence,
+  } = useMobileApp();
   const colors = getThemeColors(theme);
+  const summary = useMemo(() => calculateMobileInspectionSummary(inspections), [inspections]);
   const [selectedInspId, setSelectedInspId] = useState(inspections[0]?.id || '');
+  const [customItemLabel, setCustomItemLabel] = useState('');
+  const [showNewForm, setShowNewForm] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newType, setNewType] = useState<'Move-In' | 'Move-Out'>('Move-Out');
   const [roomName, setRoomName] = useState('Living Room');
   const [description, setDescription] = useState('');
   const [previewUri, setPreviewUri] = useState<string | null>(null);
@@ -67,7 +82,67 @@ export function InspectionEvidenceScreen() {
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={styles.container}
     >
-      <Text style={[styles.sectionTitle, { color: colors.text }]}>Inspection Checklists</Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+        <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 0 }]}>
+          Inspections ({summary.total})
+        </Text>
+        <TouchableOpacity
+          style={[styles.condChip, { backgroundColor: colors.primary }]}
+          onPress={() => setShowNewForm((s) => !s)}
+        >
+          <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>
+            {showNewForm ? 'Close' : '+ New'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      <Text style={[styles.meta, { color: colors.textMuted, marginBottom: 10 }]}>
+        Move-In: {summary.moveIn} • Move-Out: {summary.moveOut} • Checklist: {summary.completedItems}/
+        {summary.totalItems} done
+      </Text>
+
+      {showNewForm && (
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <TextInput
+            style={[styles.input, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder, color: colors.text }]}
+            placeholder="Inspection Title"
+            placeholderTextColor={colors.textMuted}
+            value={newTitle}
+            onChangeText={setNewTitle}
+          />
+          <View style={styles.btnRow}>
+            {(['Move-In', 'Move-Out'] as const).map((t) => (
+              <TouchableOpacity
+                key={t}
+                style={[styles.condChip, { flex: 1, alignItems: 'center', backgroundColor: newType === t ? colors.primarySoftBg : colors.surfaceMuted }]}
+                onPress={() => setNewType(t)}
+              >
+                <Text style={[styles.condText, { color: newType === t ? colors.primarySoftText : colors.textSecondary }]}>{t}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <TouchableOpacity
+            style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
+            onPress={() => {
+              const res = addInspection({
+                title: newTitle.trim() || `${properties[0]?.name || 'Property'} — ${newType}`,
+                type: newType,
+                propertyName: properties[0]?.name || 'Oakwood Residences',
+                scheduledDate: new Date().toISOString().slice(0, 10),
+              });
+              if (!res.success) {
+                Alert.alert('Validation Error', res.message || '');
+                return;
+              }
+              setNewTitle('');
+              setShowNewForm(false);
+            }}
+          >
+            <Text style={styles.primaryBtnText}>Create Inspection</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
       <View style={styles.selectorRow}>
         {inspections.map((insp) => (
           <TouchableOpacity
@@ -154,6 +229,38 @@ export function InspectionEvidenceScreen() {
               </View>
             </View>
           ))}
+
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  flex: 1,
+                  marginBottom: 0,
+                  backgroundColor: colors.inputBg,
+                  borderColor: colors.inputBorder,
+                  color: colors.text,
+                },
+              ]}
+              placeholder="Add custom checklist item..."
+              placeholderTextColor={colors.textMuted}
+              value={customItemLabel}
+              onChangeText={setCustomItemLabel}
+            />
+            <TouchableOpacity
+              style={[styles.condChip, { justifyContent: 'center', paddingHorizontal: 12, backgroundColor: colors.primary }]}
+              onPress={() => {
+                const res = addCustomChecklistItem(activeInspection.id, customItemLabel);
+                if (!res.success) {
+                  Alert.alert('Required', res.message || 'Enter an item label.');
+                  return;
+                }
+                setCustomItemLabel('');
+              }}
+            >
+              <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>+ Add</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       )}
 

@@ -126,6 +126,8 @@ export interface Inspection {
   propertyId: string;
   propertyName: string;
   rentalId: string;
+  agreementId?: string;
+  agreementTitle?: string;
   unitNumber: string;
   inspectorId: string;
   inspectorName: string;

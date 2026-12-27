@@ -32,6 +32,10 @@ import {
 } from '../utils/agreementRules';
 import { applyManagerClaimStatus, applyTenantClaimResponse } from '../utils/depositRules';
 import {
+  addCustomChecklistItemToInspection,
+  createMobileInspection,
+} from '../utils/inspectionRules';
+import {
   appendUniqueNotification,
   deleteMobileNotification,
   markAllMobileNotificationsRead,
@@ -66,6 +70,17 @@ interface MobileStateContextValue {
   logout: () => void;
   toggleChecklistItem: (inspectionId: string, itemId: string) => void;
   updateItemCondition: (inspectionId: string, itemId: string, condition: ConditionRating) => void;
+  addInspection: (input: {
+    title: string;
+    type: 'Move-In' | 'Move-Out';
+    propertyName: string;
+    scheduledDate: string;
+  }) => { success: boolean; message?: string };
+  addCustomChecklistItem: (
+    inspectionId: string,
+    label: string,
+    condition?: ConditionRating
+  ) => { success: boolean; message?: string };
   addEvidence: (item: Omit<MobileEvidence, 'id' | 'uploadedAt'>) => void;
   createMaintenance: (item: Omit<MobileMaintenance, 'id' | 'status' | 'createdAt'>) => void;
   cycleMaintenanceStatus: (id: string) => void;
@@ -264,6 +279,40 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
           : insp
       )
     );
+  };
+
+  const addInspection = (input: {
+    title: string;
+    type: 'Move-In' | 'Move-Out';
+    propertyName: string;
+    scheduledDate: string;
+  }) => {
+    const res = createMobileInspection(input);
+    if (!res.success || !res.inspection) return { success: false, message: res.message };
+    setInspections((prev) => [res.inspection!, ...prev]);
+    setNotifications((prev) =>
+      appendUniqueNotification(prev, {
+        title: `${res.inspection!.type} Inspection Created`,
+        message: `${res.inspection!.title} scheduled for ${res.inspection!.scheduledDate}.`,
+        category: 'inspection',
+        targetTab: 'Inspections',
+        entityId: res.inspection!.id,
+      })
+    );
+    return { success: true, message: 'Inspection created.' };
+  };
+
+  const addCustomChecklistItem = (
+    inspectionId: string,
+    label: string,
+    condition: ConditionRating = 'Good'
+  ) => {
+    const target = inspections.find((i) => i.id === inspectionId);
+    if (!target) return { success: false, message: 'Inspection not found.' };
+    const res = addCustomChecklistItemToInspection(target, label, condition);
+    if (!res.success || !res.updated) return { success: false, message: res.message };
+    setInspections((prev) => prev.map((i) => (i.id === inspectionId ? res.updated! : i)));
+    return { success: true, message: 'Checklist item added.' };
   };
 
   const addEvidence = (item: Omit<MobileEvidence, 'id' | 'uploadedAt'>) => {
@@ -477,6 +526,8 @@ export function MobileAppProvider({ children }: { children: React.ReactNode }) {
         logout,
         toggleChecklistItem,
         updateItemCondition,
+        addInspection,
+        addCustomChecklistItem,
         addEvidence,
         createMaintenance,
         cycleMaintenanceStatus,
