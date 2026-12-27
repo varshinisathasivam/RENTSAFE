@@ -25,6 +25,7 @@ export interface MobileRental {
   id: string;
   propertyName: string;
   unitNumber: string;
+  tenantId?: string;
   tenantName: string;
   startDate: string;
   endDate: string;
@@ -77,4 +78,43 @@ export interface MobileNotification {
   message: string;
   read: boolean;
   createdAt: string;
+}
+
+export type DepositClaimStatus = 'Proposed' | 'Disputed' | 'Approved' | 'Rejected' | 'Settled';
+
+export interface MobileDepositClaimEvent {
+  id: string;
+  action: string;
+  actorName: string;
+  actorRole: UserRole;
+  note?: string;
+  timestamp: string;
+}
+
+export interface MobileDepositClaim {
+  id: string;
+  rentalId: string;
+  propertyName: string;
+  unitNumber: string;
+  tenantId: string;
+  tenantName: string;
+  roomName: string;
+  title: string;
+  description: string;
+  amount: number;
+  status: DepositClaimStatus;
+  inspectionTitle?: string;
+  evidenceRefs: string[];
+  tenantResponse?: string;
+  history: MobileDepositClaimEvent[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MobileDepositSummary {
+  totalSecurityDeposits: number;
+  activeClaimed: number;
+  disputedAmount: number;
+  refundableBalance: number;
+  deductionPct: number;
 }

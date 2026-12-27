@@ -11,13 +11,14 @@ import {
 import { MobileAppProvider, useMobileApp } from './src/context/MobileAppContext';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { DashboardScreen } from './src/screens/DashboardScreen';
+import { DepositProtectionScreen } from './src/screens/DepositProtectionScreen';
 import { InspectionEvidenceScreen } from './src/screens/InspectionEvidenceScreen';
 import { MaintenanceScreen } from './src/screens/MaintenanceScreen';
 import { NotificationsProfileScreen } from './src/screens/NotificationsProfileScreen';
 import { PropertiesRentalsScreen } from './src/screens/PropertiesRentalsScreen';
 import { getThemeColors } from './src/theme';
 
-const TABS = ['Dashboard', 'Properties', 'Inspections', 'Maintenance', 'Profile'] as const;
+const TABS = ['Dashboard', 'Properties', 'Inspections', 'Deposits', 'Maintenance', 'Profile'] as const;
 
 function MainShell() {
   const { user, theme, toggleTheme, loading } = useMobileApp();
@@ -77,6 +78,7 @@ function MainShell() {
         {activeTab === 'Dashboard' && <DashboardScreen onNavigate={setActiveTab} />}
         {activeTab === 'Properties' && <PropertiesRentalsScreen />}
         {activeTab === 'Inspections' && <InspectionEvidenceScreen />}
+        {activeTab === 'Deposits' && <DepositProtectionScreen />}
         {activeTab === 'Maintenance' && <MaintenanceScreen />}
         {activeTab === 'Profile' && <NotificationsProfileScreen />}
       </View>
@@ -151,6 +153,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   navItem: { flex: 1, alignItems: 'center' },
-  navText: { fontSize: 11, fontWeight: '600' },
+  navText: { fontSize: 10, fontWeight: '600' },
   navTextActive: { fontWeight: '800' },
 });
