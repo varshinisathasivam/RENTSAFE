@@ -128,3 +128,37 @@ export interface MobileDepositSummary {
   refundableBalance: number;
   deductionPct: number;
 }
+
+export type MobileAgreementStatus = 'Draft' | 'Pending Signature' | 'Signed' | 'Expired';
+
+export interface MobileAgreementSignature {
+  signedById: string;
+  signedByName: string;
+  role: 'tenant' | 'owner';
+  signatureText: string;
+  signedAt: string;
+  isDemoRecord: true;
+}
+
+export interface MobileRentalAgreement {
+  id: string;
+  title: string;
+  propertyName: string;
+  propertyAddress: string;
+  unitNumber: string;
+  tenantId: string;
+  tenantName: string;
+  ownerId: string;
+  ownerName: string;
+  monthlyRent: number;
+  securityDeposit: number;
+  startDate: string;
+  endDate: string;
+  paymentDueDay: number;
+  terms: string;
+  status: MobileAgreementStatus;
+  tenantSignature?: MobileAgreementSignature;
+  ownerSignature?: MobileAgreementSignature;
+  createdAt: string;
+  updatedAt: string;
+}

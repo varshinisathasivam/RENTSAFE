@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { DashboardLayout } from './layouts/DashboardLayout';
 import { AcknowledgementsPage } from './pages/AcknowledgementsPage';
+import { AgreementsPage } from './pages/AgreementsPage';
 import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
@@ -44,6 +45,7 @@ export function AppRoutes() {
       <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
       <Route path="/properties" element={<ProtectedRoute><PropertiesPage /></ProtectedRoute>} />
       <Route path="/rentals" element={<ProtectedRoute><RentalsPage /></ProtectedRoute>} />
+      <Route path="/agreements" element={<ProtectedRoute><AgreementsPage /></ProtectedRoute>} />
       <Route path="/inspections" element={<ProtectedRoute><InspectionsPage /></ProtectedRoute>} />
       <Route path="/evidence" element={<ProtectedRoute><EvidencePage /></ProtectedRoute>} />
       <Route path="/acknowledgements" element={<ProtectedRoute><AcknowledgementsPage /></ProtectedRoute>} />

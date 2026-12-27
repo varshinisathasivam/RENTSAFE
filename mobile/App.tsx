@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { MobileAppProvider, useMobileApp } from './src/context/MobileAppContext';
+import { AgreementsScreen } from './src/screens/AgreementsScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { DashboardScreen } from './src/screens/DashboardScreen';
 import { DepositProtectionScreen } from './src/screens/DepositProtectionScreen';
@@ -77,6 +78,7 @@ function MainShell() {
       <View style={styles.content}>
         {activeTab === 'Dashboard' && <DashboardScreen onNavigate={setActiveTab} />}
         {activeTab === 'Properties' && <PropertiesRentalsScreen />}
+        {activeTab === 'Agreements' && <AgreementsScreen />}
         {activeTab === 'Inspections' && <InspectionEvidenceScreen />}
         {activeTab === 'Deposits' && <DepositProtectionScreen />}
         {activeTab === 'Maintenance' && <MaintenanceScreen />}
