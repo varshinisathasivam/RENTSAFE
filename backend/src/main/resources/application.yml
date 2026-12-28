@@ -26,6 +26,15 @@ management:
   endpoint:
     health:
       show-details: never
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: RENTSAFE Backend
+    version: 0.1.0-SNAPSHOT
+    description: Rental Evidence and Deposit Protection REST API
 
 app:
   version: 0.1.0-SNAPSHOT
