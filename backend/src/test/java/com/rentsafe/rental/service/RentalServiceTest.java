@@ -275,4 +275,33 @@ class RentalServiceTest {
         assertThat(filtered.totalElements()).isEqualTo(1);
         assertThat(filtered.items().get(0).id()).isEqualTo(active.id());
     }
+
+    @Test
+    void shouldEnforceLivePropertyManagerReassignment() {
+        RentalDto created = rentalService.create(
+                new CreateRentalRequest(property.id(), "M-1", tenant.id(),
+                        LocalDate.now(), LocalDate.now().plusMonths(6),
+                        new BigDecimal("15000"), new BigDecimal("30000"), RentalStatus.ACTIVE, null),
+                owner
+        );
+
+        assertThat(rentalService.getById(created.id(), assignedManager).id()).isEqualTo(created.id());
+        assertThatThrownBy(() -> rentalService.getById(created.id(), unassignedManager))
+                .isInstanceOf(ForbiddenException.class);
+
+        // Reassign manager on live property record.
+        propertyRepository.save(new Property(
+                property.id(), property.name(), property.description(), property.type(),
+                property.address(), property.city(), property.state(), property.postalCode(),
+                property.bedrooms(), property.bathrooms(), property.area(), property.areaUnit(),
+                property.monthlyRentDefault(), property.securityDeposit(), property.totalUnits(),
+                property.availableUnits(), property.status(), property.amenities(), property.images(),
+                property.furnishingStatus(), property.parkingAvailable(), property.imageUrl(),
+                property.ownerId(), unassignedManager.id(), property.createdAt(), Instant.now()
+        ));
+
+        assertThatThrownBy(() -> rentalService.getById(created.id(), assignedManager))
+                .isInstanceOf(ForbiddenException.class);
+        assertThat(rentalService.getById(created.id(), unassignedManager).id()).isEqualTo(created.id());
+    }
 }
