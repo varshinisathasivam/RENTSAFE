@@ -304,4 +304,25 @@ class RentalServiceTest {
                 .isInstanceOf(ForbiddenException.class);
         assertThat(rentalService.getById(created.id(), unassignedManager).id()).isEqualTo(created.id());
     }
+
+    @Test
+    void shouldNotifyAssignedManagerAndExcludeActorOnRentalCreate() {
+        com.rentsafe.notification.repository.InMemoryNotificationRepository notifRepo =
+                new com.rentsafe.notification.repository.InMemoryNotificationRepository();
+        com.rentsafe.notification.service.NotificationService notifService =
+                new com.rentsafe.notification.service.NotificationService(notifRepo, userRepository);
+        RentalService serviceWithNotif = new RentalService(
+                new InMemoryRentalRepository(), propertyRepository, userRepository, notifService, null);
+
+        serviceWithNotif.create(
+                new CreateRentalRequest(property.id(), "N-1", tenant.id(),
+                        LocalDate.now(), LocalDate.now().plusMonths(6),
+                        new BigDecimal("15000"), new BigDecimal("30000"), RentalStatus.ACTIVE, null),
+                owner
+        );
+
+        assertThat(notifRepo.findByTargetUserId(owner.id())).isEmpty();
+        assertThat(notifRepo.findByTargetUserId(tenant.id())).hasSize(1);
+        assertThat(notifRepo.findByTargetUserId(assignedManager.id())).hasSize(1);
+    }
 }
