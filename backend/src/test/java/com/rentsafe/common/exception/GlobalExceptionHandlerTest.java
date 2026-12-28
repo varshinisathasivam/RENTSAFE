@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
@@ -93,6 +94,32 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.message").value("Uploaded file exceeds the maximum allowed size of 10 MB."));
     }
 
+    @Test
+    void shouldHandleIllegalArgumentMalformedJsonMissingParamAndTypeMismatch() throws Exception {
+        mockMvc.perform(get("/test-errors/illegal-arg"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("Bad enum value."));
+
+        mockMvc.perform(post("/test-errors/validate")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{not-valid-json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Malformed or unreadable request body."));
+
+        mockMvc.perform(get("/test-errors/param"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Missing required parameter: page"));
+
+        mockMvc.perform(get("/test-errors/param?page=abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid value for parameter: page"));
+
+        mockMvc.perform(post("/test-errors/not-found"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.message").value("HTTP method not supported for this endpoint."));
+    }
+
     @RestController
     @RequestMapping("/test-errors")
     static class TestErrorController {
@@ -103,6 +130,16 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/max-upload")
         void maxUpload() {
             throw new MaxUploadSizeExceededException(10L * 1024 * 1024);
+        }
+
+        @GetMapping("/illegal-arg")
+        void illegalArg() {
+            throw new IllegalArgumentException("Bad enum value.");
+        }
+
+        @GetMapping("/param")
+        int param(@RequestParam int page) {
+            return page;
         }
 
         @GetMapping("/not-found")
