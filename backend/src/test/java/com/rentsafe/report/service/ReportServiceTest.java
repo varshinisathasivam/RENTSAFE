@@ -175,4 +175,20 @@ class ReportServiceTest {
                 null, LocalDate.now(), LocalDate.now().minusDays(1), owner))
                 .isInstanceOf(BadRequestException.class);
     }
+
+    @Test
+    void shouldExportAllReportKindsAndFilterByDateRange() {
+        assertThat(reportService.exportCsv(ReportKind.PROPERTY, null, null, null, owner)).contains("Oak Residency");
+        assertThat(reportService.exportCsv(ReportKind.RENTAL, null, null, null, owner)).contains("A-101");
+        assertThat(reportService.exportCsv(ReportKind.INSPECTION, null, null, null, owner)).contains("Move-Out");
+        assertThat(reportService.exportCsv(ReportKind.MAINTENANCE, null, null, null, owner)).startsWith("ID,Property,Room");
+        assertThat(reportService.exportCsv(ReportKind.COMPARISON, null, null, null, owner)).contains("Yes");
+        assertThat(reportService.exportCsv(ReportKind.SETTLEMENT, null, null, null, owner)).contains("1700.00");
+
+        // Future date range filters out today's inspection and rental.
+        DashboardSummaryDto futureOnly = reportService.getDashboardSummary(
+                null, LocalDate.now().plusDays(1), LocalDate.now().plusDays(10), owner);
+        assertThat(futureOnly.inspections().total()).isZero();
+        assertThat(futureOnly.totalRentals()).isZero();
+    }
 }
