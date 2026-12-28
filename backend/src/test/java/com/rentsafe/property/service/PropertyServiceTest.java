@@ -209,4 +209,26 @@ class PropertyServiceTest {
         assertThatThrownBy(() -> propertyService.create(dataMetadataUrl, ownerA))
                 .isInstanceOf(BadRequestException.class);
     }
+
+    @Test
+    void shouldPreventManagerFromReassigningPropertyManager() {
+        CreatePropertyRequest req = new CreatePropertyRequest(
+                "Managed Towers", "Desc", PropertyType.APARTMENT, "22 Pine Rd", "Austin", "TX", "78702",
+                2, 2, new BigDecimal("1100"), AreaUnit.SQFT, new BigDecimal("1800"), new BigDecimal("2500"),
+                1, 1, PropertyStatus.AVAILABLE, List.of(), List.of(), FurnishingStatus.FURNISHED,
+                true, null, manager.id()
+        );
+        PropertyDto created = propertyService.create(req, ownerA);
+
+        UpdatePropertyRequest hijackAttempt = new UpdatePropertyRequest(
+                null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, "usr-other-mgr"
+        );
+        assertThatThrownBy(() -> propertyService.update(created.id(), hijackAttempt, manager))
+                .isInstanceOf(ForbiddenException.class);
+
+        // Owner CAN reassign manager.
+        PropertyDto reassigned = propertyService.update(created.id(), hijackAttempt, ownerA);
+        assertThat(reassigned.managerId()).isEqualTo("usr-other-mgr");
+    }
 }

@@ -218,6 +218,18 @@ public class PropertyService {
             throw new ConflictException("Another property with the same name, address, and city already exists.");
         }
 
+        String nextManagerId = existing.managerId();
+        if (request.managerId() != null) {
+            String requestedManagerId = sanitizeOptional(request.managerId(), 80);
+            boolean changing = requestedManagerId == null
+                    ? existing.managerId() != null
+                    : !requestedManagerId.equals(existing.managerId());
+            if (changing && actor.role() == UserRole.MANAGER) {
+                throw new ForbiddenException("Only the property Owner or an Admin can reassign the property manager.");
+            }
+            nextManagerId = requestedManagerId;
+        }
+
         Property updated = new Property(
                 existing.id(),
                 name,
@@ -242,7 +254,7 @@ public class PropertyService {
                 request.parkingAvailable() != null ? request.parkingAvailable() : existing.parkingAvailable(),
                 request.imageUrl() != null ? validateOptionalHttpUrl(request.imageUrl(), "Property image URL") : existing.imageUrl(),
                 existing.ownerId(),
-                request.managerId() != null ? sanitizeOptional(request.managerId(), 80) : existing.managerId(),
+                nextManagerId,
                 existing.createdAt(),
                 Instant.now()
         );
