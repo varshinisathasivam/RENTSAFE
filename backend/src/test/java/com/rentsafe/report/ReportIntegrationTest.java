@@ -95,5 +95,10 @@ class ReportIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"rentsafe-deposit-report.csv\""));
+
+        mockMvc.perform(get("/api/v1/reports/export/csv?kind=unsupported")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
     }
 }
