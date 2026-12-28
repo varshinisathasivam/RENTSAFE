@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -84,11 +85,24 @@ class GlobalExceptionHandlerTest {
                 .andExpect(content().string(not(containsString("secret-db-password"))));
     }
 
+    @Test
+    void shouldReturn413OnMaxUploadSizeExceeded() throws Exception {
+        mockMvc.perform(get("/test-errors/max-upload"))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.message").value("Uploaded file exceeds the maximum allowed size of 10 MB."));
+    }
+
     @RestController
     @RequestMapping("/test-errors")
     static class TestErrorController {
 
         record SamplePayload(@NotBlank(message = "Name is required.") String name) {
+        }
+
+        @GetMapping("/max-upload")
+        void maxUpload() {
+            throw new MaxUploadSizeExceededException(10L * 1024 * 1024);
         }
 
         @GetMapping("/not-found")
