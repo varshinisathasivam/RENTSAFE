@@ -31,7 +31,7 @@ public class TokenRevocationService {
             return false;
         }
         if (expiresAt.isBefore(Instant.now())) {
-            revokedTokens.remove(tokenId);
+            revokedTokens.remove(tokenId, expiresAt);
             return false;
         }
         return true;
