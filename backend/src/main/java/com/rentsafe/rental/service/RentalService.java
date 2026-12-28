@@ -347,7 +347,7 @@ public class RentalService {
         if (actor.role() == UserRole.OWNER && actor.id().equals(rental.ownerId())) {
             return;
         }
-        if (actor.role() == UserRole.MANAGER && actor.id().equals(rental.managerId())) {
+        if (actor.role() == UserRole.MANAGER && isCurrentPropertyManager(rental.propertyId(), actor)) {
             return;
         }
         throw new ForbiddenException("You do not have permission to modify this rental.");
@@ -363,10 +363,17 @@ public class RentalService {
         return switch (actor.role()) {
             case ADMIN -> true;
             case OWNER -> actor.id().equals(rental.ownerId());
-            // Managers can ONLY access rentals explicitly assigned to them.
-            case MANAGER -> rental.managerId() != null && actor.id().equals(rental.managerId());
+            // Managers can ONLY access rentals on properties currently assigned to them.
+            case MANAGER -> isCurrentPropertyManager(rental.propertyId(), actor);
             case TENANT -> actor.id().equals(rental.tenantId());
         };
+    }
+
+    private boolean isCurrentPropertyManager(String propertyId, AuthenticatedUser actor) {
+        return propertyRepository.findById(propertyId)
+                .map(Property::managerId)
+                .filter(managerId -> managerId != null && actor.id().equals(managerId))
+                .isPresent();
     }
 
     private void validateDates(LocalDate startDate, LocalDate endDate) {
