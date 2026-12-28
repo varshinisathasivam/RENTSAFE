@@ -247,6 +247,35 @@ class DepositSettlementServiceTest {
                 .isInstanceOf(BadRequestException.class);
     }
 
+    @Test
+    void shouldRecalculateStatusOnDisputedDeductionRemovalAndAllowNewSettlementAfterFinalized() {
+        DepositSettlementDto first = settlementService.create(
+                new CreateSettlementRequest("rent-1", null, LocalDate.now(), "First"), owner);
+        DepositSettlementDto withDed = settlementService.addDeduction(first.id(), new AddDeductionRequest(
+                "Wall mark", DeductionCategory.PROPERTY_DAMAGE, "Scuff",
+                new BigDecimal("100.00"), List.of()), owner);
+        String dedId = withDed.deductions().get(0).id();
+
+        settlementService.submitForReview(first.id(), owner);
+        DepositSettlementDto disputed = settlementService.tenantRespondDeduction(
+                first.id(), dedId,
+                new TenantDeductionResponseRequest(DeductionStatus.DISPUTED, "Normal wear", List.of()), tenant);
+        assertThat(disputed.status()).isEqualTo(SettlementStatus.IN_DISPUTE);
+
+        DepositSettlementDto removed = settlementService.removeDeduction(first.id(), dedId, owner);
+        assertThat(removed.status()).isEqualTo(SettlementStatus.PENDING_TENANT_REVIEW);
+        assertThat(removed.totals().refundableAmount()).isEqualByComparingTo("2000.00");
+
+        DepositSettlementDto finalized = settlementService.finalizeSettlement(first.id(), owner);
+        assertThat(finalized.status()).isEqualTo(SettlementStatus.FINALIZED);
+
+        // Once the previous settlement is finalized, creating a new settlement for the rental is permitted.
+        DepositSettlementDto second = settlementService.create(
+                new CreateSettlementRequest("rent-1", null, LocalDate.now(), "Adjustment"), owner);
+        assertThat(second.id()).isNotEqualTo(first.id());
+        assertThat(second.status()).isEqualTo(SettlementStatus.DRAFT);
+    }
+
     private User user(String id, String name, String email, UserRole role, Instant now) {
         return new User(id, name, email, "hash", role, "IN", "+91", "9876543210", null, "", now,
                 NotificationPreferences.defaults(), PrivacySettings.defaults());
