@@ -6,12 +6,15 @@ import com.rentsafe.auth.repository.UserRepository;
 import com.rentsafe.auth.security.AuthenticatedUser;
 import com.rentsafe.common.api.PagedResponse;
 import com.rentsafe.common.exception.ResourceNotFoundException;
+import com.rentsafe.property.model.Property;
+import com.rentsafe.property.repository.PropertyRepository;
 import com.rentsafe.rental.model.Rental;
 import com.rentsafe.rental.model.RentalStatus;
 import com.rentsafe.rental.repository.RentalRepository;
 import com.rentsafe.rental.service.RentalService;
 import com.rentsafe.tenant.dto.TenantRentalSummaryDto;
 import com.rentsafe.tenant.dto.TenantSummaryDto;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -33,10 +36,20 @@ public class TenantDirectoryService {
 
     private final UserRepository userRepository;
     private final RentalRepository rentalRepository;
+    private final PropertyRepository propertyRepository;
 
     public TenantDirectoryService(UserRepository userRepository, RentalRepository rentalRepository) {
+        this(userRepository, rentalRepository, null);
+    }
+
+    @Autowired
+    public TenantDirectoryService(
+            UserRepository userRepository,
+            RentalRepository rentalRepository,
+            PropertyRepository propertyRepository) {
         this.userRepository = userRepository;
         this.rentalRepository = rentalRepository;
+        this.propertyRepository = propertyRepository;
     }
 
     public PagedResponse<TenantSummaryDto> list(String search, int page, int size, AuthenticatedUser actor) {
@@ -141,9 +154,19 @@ public class TenantDirectoryService {
         return switch (actor.role()) {
             case ADMIN -> true;
             case OWNER -> actor.id().equals(rental.ownerId());
-            case MANAGER -> rental.managerId() != null && actor.id().equals(rental.managerId());
+            case MANAGER -> isCurrentPropertyManager(rental, actor);
             case TENANT -> actor.id().equals(rental.tenantId());
         };
+    }
+
+    private boolean isCurrentPropertyManager(Rental rental, AuthenticatedUser actor) {
+        if (propertyRepository == null) {
+            return rental.managerId() != null && actor.id().equals(rental.managerId());
+        }
+        return propertyRepository.findById(rental.propertyId())
+                .map(Property::managerId)
+                .filter(managerId -> managerId != null && actor.id().equals(managerId))
+                .isPresent();
     }
 
     private boolean matchesSearch(User tenant, String query) {

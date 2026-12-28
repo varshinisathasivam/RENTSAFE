@@ -109,4 +109,47 @@ class TenantDirectoryServiceTest {
         assertThatThrownBy(() -> tenantDirectoryService.getById("missing-tenant", admin))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void shouldEnforceLivePropertyManagerReassignmentInTenantDirectory() {
+        com.rentsafe.auth.repository.InMemoryUserRepository uRepo = new com.rentsafe.auth.repository.InMemoryUserRepository();
+        com.rentsafe.rental.repository.InMemoryRentalRepository rRepo = new com.rentsafe.rental.repository.InMemoryRentalRepository();
+        com.rentsafe.property.repository.InMemoryPropertyRepository pRepo = new com.rentsafe.property.repository.InMemoryPropertyRepository();
+        TenantDirectoryService liveService = new TenantDirectoryService(uRepo, rRepo, pRepo);
+
+        java.time.Instant now = java.time.Instant.now();
+        uRepo.save(new User("usr-t-1", "Tenant One", "t1@test.local", "hash", UserRole.TENANT,
+                "IN", "+91", "9876543210", null, "", now,
+                NotificationPreferences.defaults(), PrivacySettings.defaults()));
+        pRepo.save(new com.rentsafe.property.model.Property(
+                "prop-live", "Oak", "Desc", com.rentsafe.property.model.PropertyType.APARTMENT,
+                "10 St", "Austin", "TX", "78701", 2, 2, new java.math.BigDecimal("1000"),
+                com.rentsafe.property.model.AreaUnit.SQFT, new java.math.BigDecimal("1500"),
+                new java.math.BigDecimal("2000"), 1, 1, com.rentsafe.property.model.PropertyStatus.AVAILABLE,
+                java.util.List.of(), java.util.List.of(), com.rentsafe.property.model.FurnishingStatus.FURNISHED,
+                true, null, "usr-owner-a", "usr-mgr-1", now, now));
+        rRepo.save(new Rental("rent-live", "prop-live", "Oak", "101", "usr-t-1", "Tenant One",
+                "usr-owner-a", "usr-mgr-1", java.time.LocalDate.now(), java.time.LocalDate.now().plusMonths(6),
+                new java.math.BigDecimal("1500"), new java.math.BigDecimal("2000"), RentalStatus.ACTIVE, null, now, now));
+
+        AuthenticatedUser oldMgr = new AuthenticatedUser("usr-mgr-1", "m1@test.local", UserRole.MANAGER, "t1", now.plusSeconds(3600));
+        AuthenticatedUser newMgr = new AuthenticatedUser("usr-mgr-2", "m2@test.local", UserRole.MANAGER, "t2", now.plusSeconds(3600));
+
+        assertThat(liveService.getById("usr-t-1", oldMgr).id()).isEqualTo("usr-t-1");
+        assertThatThrownBy(() -> liveService.getById("usr-t-1", newMgr))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        // Reassign manager on live property.
+        pRepo.save(new com.rentsafe.property.model.Property(
+                "prop-live", "Oak", "Desc", com.rentsafe.property.model.PropertyType.APARTMENT,
+                "10 St", "Austin", "TX", "78701", 2, 2, new java.math.BigDecimal("1000"),
+                com.rentsafe.property.model.AreaUnit.SQFT, new java.math.BigDecimal("1500"),
+                new java.math.BigDecimal("2000"), 1, 1, com.rentsafe.property.model.PropertyStatus.AVAILABLE,
+                java.util.List.of(), java.util.List.of(), com.rentsafe.property.model.FurnishingStatus.FURNISHED,
+                true, null, "usr-owner-a", "usr-mgr-2", now, now));
+
+        assertThatThrownBy(() -> liveService.getById("usr-t-1", oldMgr))
+                .isInstanceOf(ResourceNotFoundException.class);
+        assertThat(liveService.getById("usr-t-1", newMgr).id()).isEqualTo("usr-t-1");
+    }
 }
