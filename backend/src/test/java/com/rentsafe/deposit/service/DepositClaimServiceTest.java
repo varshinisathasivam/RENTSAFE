@@ -246,6 +246,30 @@ class DepositClaimServiceTest {
         assertThat(claimService.getById(created.id(), admin).id()).isEqualTo(created.id());
     }
 
+    @Test
+    void shouldRoundHalfUpAndBlockReactivatingRejectedClaimOverCeiling() {
+        DepositClaimDto first = claimService.create(new CreateDepositClaimRequest(
+                "rent-1", RoomCategory.KITCHEN, "Tile crack", "Floor tile",
+                new BigDecimal("100.005"), List.of(), null), owner);
+        assertThat(first.amount()).isEqualByComparingTo("100.01");
+
+        // Cannot transition back to PROPOSED.
+        assertThatThrownBy(() -> claimService.updateStatus(
+                first.id(), new UpdateClaimStatusRequest(DepositClaimStatus.PROPOSED, "revert"), owner))
+                .isInstanceOf(BadRequestException.class);
+
+        // Reject first claim, then fill remaining ceiling with second claim.
+        claimService.updateStatus(first.id(), new UpdateClaimStatusRequest(DepositClaimStatus.REJECTED, "waived"), owner);
+        claimService.create(new CreateDepositClaimRequest(
+                "rent-1", RoomCategory.LIVING_ROOM, "Major repair", "Water damage",
+                new BigDecimal("1950.00"), List.of(), null), owner);
+
+        // Re-activating rejected claim would push total to 2050.01 > 2000.00 ceiling.
+        assertThatThrownBy(() -> claimService.updateStatus(
+                first.id(), new UpdateClaimStatusRequest(DepositClaimStatus.APPROVED, "reactivate"), owner))
+                .isInstanceOf(ConflictException.class);
+    }
+
     private User user(String id, String name, String email, UserRole role, Instant now) {
         return new User(id, name, email, "hash", role, "IN", "+91", "9876543210", null, "", now,
                 NotificationPreferences.defaults(), PrivacySettings.defaults());
