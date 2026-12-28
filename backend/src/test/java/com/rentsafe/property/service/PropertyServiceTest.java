@@ -186,4 +186,27 @@ class PropertyServiceTest {
                 ownerA
         )).isInstanceOf(BadRequestException.class);
     }
+
+    @Test
+    void shouldRejectUnsafeOrMalformedPropertyImageUrls() {
+        CreatePropertyRequest jsUrl = new CreatePropertyRequest(
+                "Unsafe Prop", "Desc", PropertyType.APARTMENT, "10 Main St", "Austin", "TX", "78701",
+                2, 2, new BigDecimal("1000"), AreaUnit.SQFT, new BigDecimal("1500"), new BigDecimal("2000"),
+                1, 1, PropertyStatus.AVAILABLE, List.of(), List.of(), FurnishingStatus.UNFURNISHED,
+                false, "javascript:alert(1)", null
+        );
+        assertThatThrownBy(() -> propertyService.create(jsUrl, ownerA))
+                .isInstanceOf(BadRequestException.class);
+
+        CreatePropertyRequest dataMetadataUrl = new CreatePropertyRequest(
+                "Unsafe Meta", "Desc", PropertyType.APARTMENT, "11 Main St", "Austin", "TX", "78701",
+                2, 2, new BigDecimal("1000"), AreaUnit.SQFT, new BigDecimal("1500"), new BigDecimal("2000"),
+                1, 1, PropertyStatus.AVAILABLE, List.of(),
+                List.of(new com.rentsafe.property.model.PropertyImageMetadata(
+                        "i1", "pic.png", "image/png", "data:image/png;base64,AAAA", "cap", true)),
+                FurnishingStatus.UNFURNISHED, false, "https://example.com/ok.png", null
+        );
+        assertThatThrownBy(() -> propertyService.create(dataMetadataUrl, ownerA))
+                .isInstanceOf(BadRequestException.class);
+    }
 }

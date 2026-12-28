@@ -26,6 +26,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -113,7 +115,7 @@ public class PropertyService {
                 sanitizeImages(request.images()),
                 request.furnishingStatus() != null ? request.furnishingStatus() : FurnishingStatus.UNFURNISHED,
                 Boolean.TRUE.equals(request.parkingAvailable()),
-                sanitizeOptional(request.imageUrl(), 500),
+                validateOptionalHttpUrl(request.imageUrl(), "Property image URL"),
                 ownerId,
                 managerId,
                 now,
@@ -238,7 +240,7 @@ public class PropertyService {
                 request.images() != null ? sanitizeImages(request.images()) : existing.images(),
                 request.furnishingStatus() != null ? request.furnishingStatus() : existing.furnishingStatus(),
                 request.parkingAvailable() != null ? request.parkingAvailable() : existing.parkingAvailable(),
-                request.imageUrl() != null ? sanitizeOptional(request.imageUrl(), 500) : existing.imageUrl(),
+                request.imageUrl() != null ? validateOptionalHttpUrl(request.imageUrl(), "Property image URL") : existing.imageUrl(),
                 existing.ownerId(),
                 request.managerId() != null ? sanitizeOptional(request.managerId(), 80) : existing.managerId(),
                 existing.createdAt(),
@@ -400,6 +402,32 @@ public class PropertyService {
         return List.copyOf(unique);
     }
 
+    private String validateOptionalHttpUrl(String value, String fieldLabel) {
+        if (value == null) {
+            return null;
+        }
+        String cleaned = TextSanitizer.sanitize(value, 501);
+        if (cleaned.isBlank()) {
+            return null;
+        }
+        if (cleaned.length() > 500) {
+            throw new BadRequestException(fieldLabel + " must not exceed 500 characters.");
+        }
+        try {
+            URI uri = new URI(cleaned);
+            String scheme = uri.getScheme();
+            if (scheme == null
+                    || (!scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https"))
+                    || uri.getHost() == null
+                    || uri.getHost().isBlank()) {
+                throw new BadRequestException(fieldLabel + " must be a valid http or https URL.");
+            }
+            return cleaned;
+        } catch (URISyntaxException ex) {
+            throw new BadRequestException(fieldLabel + " must be a valid http or https URL.");
+        }
+    }
+
     private List<PropertyImageMetadata> sanitizeImages(List<PropertyImageMetadata> images) {
         if (images == null || images.isEmpty()) {
             return List.of();
@@ -411,7 +439,7 @@ public class PropertyService {
                                 : "img-" + UUID.randomUUID(),
                         TextSanitizer.sanitize(img.fileName(), 200),
                         TextSanitizer.sanitize(img.mimeType(), 100),
-                        sanitizeOptional(img.url(), 500),
+                        validateOptionalHttpUrl(img.url(), "Property image metadata URL"),
                         TextSanitizer.sanitize(img.caption(), 200),
                         img.primary()
                 ))
