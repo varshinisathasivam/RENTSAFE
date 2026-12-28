@@ -37,6 +37,7 @@ class RentalAgreementServiceTest {
 
     private static final String VALID_PNG_SIG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
+    private InMemoryPropertyRepository propertyRepo;
     private RentalAgreementService agreementService;
 
     private final AuthenticatedUser owner = new AuthenticatedUser("usr-owner-1", "o@test.local", UserRole.OWNER, "t1", Instant.now().plusSeconds(3600));
@@ -49,7 +50,7 @@ class RentalAgreementServiceTest {
 
     @BeforeEach
     void setUp() {
-        InMemoryPropertyRepository propertyRepo = new InMemoryPropertyRepository();
+        propertyRepo = new InMemoryPropertyRepository();
         InMemoryUserRepository userRepo = new InMemoryUserRepository();
         agreementService = new RentalAgreementService(new InMemoryRentalAgreementRepository(), propertyRepo, userRepo);
 
@@ -299,5 +300,27 @@ class RentalAgreementServiceTest {
         assertThatThrownBy(() -> agreementService.sign(draft.id(), new SignAgreementRequest(oversized), tenant))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("maximum allowed size");
+    }
+
+    @Test
+    void shouldEnforceLivePropertyManagerReassignmentForAgreements() {
+        AgreementDto draft = agreementService.createDraft(
+                sampleRequest(LocalDate.now(), LocalDate.now().plusMonths(12)),
+                owner
+        );
+        assertThat(agreementService.getById(draft.id(), assignedManager).id()).isEqualTo(draft.id());
+        assertThatThrownBy(() -> agreementService.getById(draft.id(), unassignedManager))
+                .isInstanceOf(ForbiddenException.class);
+
+        propertyRepo.save(new Property(
+                "prop-1", "Oakwood", "Desc", PropertyType.APARTMENT, "10 Main St", "Chennai", "TN", "600001",
+                2, 2, new BigDecimal("1000"), AreaUnit.SQFT, new BigDecimal("20000"), new BigDecimal("40000"),
+                3, 2, PropertyStatus.AVAILABLE, List.of(), List.of(), FurnishingStatus.FURNISHED, true, null,
+                owner.id(), unassignedManager.id(), Instant.now(), Instant.now()
+        ));
+
+        assertThatThrownBy(() -> agreementService.getById(draft.id(), assignedManager))
+                .isInstanceOf(ForbiddenException.class);
+        assertThat(agreementService.getById(draft.id(), unassignedManager).id()).isEqualTo(draft.id());
     }
 }

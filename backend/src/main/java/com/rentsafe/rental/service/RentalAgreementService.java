@@ -447,7 +447,7 @@ public class RentalAgreementService {
         if (actor.role() == UserRole.OWNER && actor.id().equals(agreement.ownerId())) {
             return;
         }
-        if (actor.role() == UserRole.MANAGER && actor.id().equals(agreement.managerId())) {
+        if (actor.role() == UserRole.MANAGER && isCurrentPropertyManager(agreement.propertyId(), actor)) {
             return;
         }
         throw new ForbiddenException("You do not have permission to modify this agreement.");
@@ -463,9 +463,16 @@ public class RentalAgreementService {
         return switch (actor.role()) {
             case ADMIN -> true;
             case OWNER -> actor.id().equals(agreement.ownerId());
-            case MANAGER -> agreement.managerId() != null && actor.id().equals(agreement.managerId());
+            case MANAGER -> isCurrentPropertyManager(agreement.propertyId(), actor);
             case TENANT -> actor.id().equals(agreement.tenantId());
         };
+    }
+
+    private boolean isCurrentPropertyManager(String propertyId, AuthenticatedUser actor) {
+        return propertyRepository.findById(propertyId)
+                .map(Property::managerId)
+                .filter(managerId -> managerId != null && actor.id().equals(managerId))
+                .isPresent();
     }
 
     private boolean matchesSearch(RentalAgreement agreement, String query) {
