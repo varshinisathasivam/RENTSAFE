@@ -12,6 +12,8 @@ import com.rentsafe.common.util.TextSanitizer;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.List;
 import java.util.Locale;
 
@@ -54,7 +56,7 @@ public class UserService {
                 : existing.phone();
 
         String nextAvatarUrl = request.avatarUrl() != null
-                ? TextSanitizer.sanitize(request.avatarUrl(), 500)
+                ? validateAvatarUrl(request.avatarUrl())
                 : existing.avatarUrl();
 
         String nextBio = request.bio() != null
@@ -100,5 +102,28 @@ public class UserService {
     private User requireUser(String userId) {
         return userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found."));
+    }
+
+    private String validateAvatarUrl(String rawUrl) {
+        String cleaned = TextSanitizer.sanitize(rawUrl, 501);
+        if (cleaned.isEmpty()) {
+            return "";
+        }
+        if (cleaned.length() > 500) {
+            throw new BadRequestException("Avatar URL must not exceed 500 characters.");
+        }
+        try {
+            URI uri = new URI(cleaned);
+            String scheme = uri.getScheme();
+            if (scheme == null
+                    || (!scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https"))
+                    || uri.getHost() == null
+                    || uri.getHost().isBlank()) {
+                throw new BadRequestException("Avatar URL must be a valid http or https URL.");
+            }
+            return cleaned;
+        } catch (URISyntaxException ex) {
+            throw new BadRequestException("Avatar URL must be a valid http or https URL.");
+        }
     }
 }
