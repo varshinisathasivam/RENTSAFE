@@ -1,5 +1,7 @@
 package com.rentsafe.common.util;
 
+import java.util.Locale;
+
 /**
  * Input sanitization helpers matching {@code web/src/utils/validation.ts}.
  */
@@ -17,6 +19,6 @@ public final class TextSanitizer {
     }
 
     public static String normalizeEmail(String email) {
-        return email == null ? "" : email.trim().toLowerCase();
+        return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
     }
 }
