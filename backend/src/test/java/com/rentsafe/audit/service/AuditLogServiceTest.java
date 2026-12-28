@@ -51,4 +51,33 @@ class AuditLogServiceTest {
         assertThatThrownBy(() -> auditLogService.getById("missing-id", admin))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    void shouldFallbackToSystemActorAndSanitizeControlChars() {
+        AuditLogDto entry = auditLogService.record("  ", null, UserRole.ADMIN, "  Boot\u0000 event  ", AuditEntityType.AUTH, "e\n1");
+        assertThat(entry.actorId()).isEqualTo("system");
+        assertThat(entry.actorName()).isEqualTo("System");
+        assertThat(entry.action()).isEqualTo("Boot event");
+        assertThat(entry.entityId()).isEqualTo("e1");
+    }
+
+    @Test
+    void shouldRejectNullActorAndSupportActorFilteringAndPaginationBounds() {
+        assertThatThrownBy(() -> auditLogService.list(null, null, null, null, 0, 10, null))
+                .isInstanceOf(ForbiddenException.class);
+
+        for (int i = 0; i < 5; i++) {
+            auditLogService.record("actor-1", "Actor One", UserRole.OWNER, "Action " + i, AuditEntityType.PROPERTY, "p-" + i);
+        }
+        auditLogService.record("actor-2", "Actor Two", UserRole.TENANT, "Other action", AuditEntityType.RENTAL, "r-1");
+
+        PagedResponse<AuditLogDto> page = auditLogService.list(null, null, "actor-1", null, 1, 2, admin);
+        assertThat(page.totalElements()).isEqualTo(5);
+        assertThat(page.totalPages()).isEqualTo(3);
+        assertThat(page.items()).hasSize(2);
+
+        PagedResponse<AuditLogDto> outOfRange = auditLogService.list(null, null, "actor-1", null, 10, 2, admin);
+        assertThat(outOfRange.items()).isEmpty();
+        assertThat(outOfRange.totalElements()).isEqualTo(5);
+    }
 }
