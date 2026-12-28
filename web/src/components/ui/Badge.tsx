@@ -40,6 +40,8 @@ export function statusTone(status: string): BadgeTone {
     case 'Approved':
     case 'Settled':
     case 'Signed':
+    case 'Resolved':
+    case 'Finalized':
       return 'green';
     case 'Occupied':
     case 'Submitted':
@@ -53,11 +55,15 @@ export function statusTone(status: string): BadgeTone {
     case 'Maintenance':
     case 'Medium':
     case 'Pending Signature':
+    case 'Pending Review':
+    case 'Pending Tenant Review':
+    case 'Owner Responded':
       return 'amber';
     case 'Damaged':
     case 'Rejected':
     case 'Changes Requested':
     case 'Disputed':
+    case 'In Dispute':
     case 'Expired':
     case 'High':
     case 'Urgent':
