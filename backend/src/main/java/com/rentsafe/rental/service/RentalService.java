@@ -118,10 +118,18 @@ public class RentalService {
 
         Rental saved = rentalRepository.save(rental);
         recordAudit(actor, "Created rental for " + saved.propertyName() + " (" + saved.unitNumber() + ")", saved.id());
-        notifyUser(saved.tenantId(), "New Rental Created",
-                "You were assigned to " + saved.propertyName() + " (" + saved.unitNumber() + ").", saved.id());
-        notifyUser(saved.ownerId(), "New Rental Created",
-                saved.tenantName() + " assigned to " + saved.propertyName() + " (" + saved.unitNumber() + ").", saved.id());
+        if (!actor.id().equals(saved.tenantId())) {
+            notifyUser(saved.tenantId(), "New Rental Created",
+                    "You were assigned to " + saved.propertyName() + " (" + saved.unitNumber() + ").", saved.id());
+        }
+        if (!actor.id().equals(saved.ownerId())) {
+            notifyUser(saved.ownerId(), "New Rental Created",
+                    saved.tenantName() + " assigned to " + saved.propertyName() + " (" + saved.unitNumber() + ").", saved.id());
+        }
+        if (saved.managerId() != null && !saved.managerId().isBlank() && !actor.id().equals(saved.managerId())) {
+            notifyUser(saved.managerId(), "New Rental Created",
+                    saved.tenantName() + " assigned to " + saved.propertyName() + " (" + saved.unitNumber() + ").", saved.id());
+        }
         return RentalDto.from(saved);
     }
 
