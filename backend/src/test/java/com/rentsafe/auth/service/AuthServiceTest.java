@@ -110,6 +110,29 @@ class AuthServiceTest {
     }
 
     @Test
+    void shouldInvalidatePreviousResetTokenWhenNewResetRequested() {
+        authService.register(new RegisterRequest(
+                "Sam Lee", "sam@example.test", "OldPass123!",
+                UserRole.TENANT, "US", "+1", "2025550101"
+        ));
+
+        String firstToken = authService.initiatePasswordReset(new ForgotPasswordRequest("sam@example.test"))
+                .orElseThrow();
+        String secondToken = authService.initiatePasswordReset(new ForgotPasswordRequest("sam@example.test"))
+                .orElseThrow();
+
+        assertThat(firstToken).isNotEqualTo(secondToken);
+
+        // Older intercepted token must be rejected immediately once a newer token is issued.
+        assertThatThrownBy(() -> authService.resetPassword(new ResetPasswordRequest(firstToken, "Hijacked1!")))
+                .isInstanceOf(BadRequestException.class);
+
+        // Latest token still succeeds.
+        authService.resetPassword(new ResetPasswordRequest(secondToken, "ValidNew1!"));
+        assertThat(authService.login(new LoginRequest("sam@example.test", "ValidNew1!")).token()).isNotBlank();
+    }
+
+    @Test
     void shouldUpdateMutableProfileFieldsAndValidateChangePassword() {
         AuthResponse created = authService.register(new RegisterRequest(
                 "Elena Rostova", "elena@example.test", "InitPass1!",

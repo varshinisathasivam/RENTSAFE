@@ -145,13 +145,17 @@ public class AuthService {
             return Optional.empty();
         }
 
+        String userId = match.get().id();
+        // Invalidate any previously issued reset tokens for this user so only the latest token is valid.
+        invalidateResetTokensForUser(userId);
+
         byte[] tokenBytes = new byte[32];
         secureRandom.nextBytes(tokenBytes);
         String rawToken = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
         String hashedToken = sha256Hex(rawToken);
         Instant expiresAt = Instant.now().plusSeconds(resetExpirationMinutes * 60);
 
-        resetTokens.put(hashedToken, new PasswordResetEntry(match.get().id(), expiresAt));
+        resetTokens.put(hashedToken, new PasswordResetEntry(userId, expiresAt));
         return Optional.of(rawToken);
     }
 
@@ -168,7 +172,12 @@ public class AuthService {
                 .orElseThrow(() -> new BadRequestException("Invalid or expired password reset token."));
 
         userRepository.save(user.withPasswordHash(passwordEncoder.encode(request.newPassword())));
+        invalidateResetTokensForUser(user.id());
         recordAudit(user.id(), user.name(), user.role(), "Completed password reset", user.id());
+    }
+
+    private void invalidateResetTokensForUser(String userId) {
+        resetTokens.entrySet().removeIf(e -> userId.equals(e.getValue().userId()));
     }
 
     private void recordAudit(String actorId, String actorName, UserRole actorRole, String action, String entityId) {
