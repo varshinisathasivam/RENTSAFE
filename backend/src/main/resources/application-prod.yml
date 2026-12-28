@@ -1,0 +1,37 @@
+# Production profile configuration for RENTSAFE backend.
+# Never commit secrets or credentials here; inject all sensitive values via environment variables.
+server:
+  forward-headers-strategy: framework
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+    include-binding-errors: never
+
+spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%X{requestId:-none}] %logger{36} - %msg%n"
+  level:
+    root: INFO
+    com.rentsafe: INFO
+
+management:
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+
+app:
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      allow-ephemeral-secret: false
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
+  evidence:
+    storage-dir: ${EVIDENCE_STORAGE_DIR}
