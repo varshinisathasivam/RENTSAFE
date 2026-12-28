@@ -121,4 +121,20 @@ class NotificationServiceTest {
         assertThatThrownBy(() -> notificationService.listForUser("invalid", 0, 10, userA))
                 .isInstanceOf(BadRequestException.class);
     }
+
+    @Test
+    void shouldIgnoreInvalidOrBlankNotificationsAndBeIdempotentOnMarkAsRead() {
+        assertThat(notificationService.push(null, NotificationType.SYSTEM, "T", "M", null, null)).isEmpty();
+        assertThat(notificationService.push("usr-a", null, "T", "M", null, null)).isEmpty();
+        assertThat(notificationService.push("usr-a", NotificationType.SYSTEM, "   ", "M", null, null)).isEmpty();
+        assertThat(notificationService.push("usr-a", NotificationType.SYSTEM, "T", "", null, null)).isEmpty();
+
+        NotificationDto n = notificationService.push(
+                "usr-a", NotificationType.SETTLEMENT, "Settled", "Refund calculated", "/settlements", "s1").orElseThrow();
+        NotificationDto firstRead = notificationService.markAsRead(n.id(), userA);
+        NotificationDto secondRead = notificationService.markAsRead(n.id(), userA);
+        assertThat(firstRead.read()).isTrue();
+        assertThat(secondRead.read()).isTrue();
+        assertThat(notificationService.listForUser("settlement", 0, 10, userA).totalElements()).isEqualTo(1);
+    }
 }
