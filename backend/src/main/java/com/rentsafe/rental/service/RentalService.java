@@ -1,5 +1,7 @@
 package com.rentsafe.rental.service;
 
+import com.rentsafe.audit.model.AuditEntityType;
+import com.rentsafe.audit.service.AuditLogService;
 import com.rentsafe.auth.model.User;
 import com.rentsafe.auth.model.UserRole;
 import com.rentsafe.auth.repository.UserRepository;
@@ -10,6 +12,8 @@ import com.rentsafe.common.exception.ConflictException;
 import com.rentsafe.common.exception.ForbiddenException;
 import com.rentsafe.common.exception.ResourceNotFoundException;
 import com.rentsafe.common.util.TextSanitizer;
+import com.rentsafe.notification.model.NotificationType;
+import com.rentsafe.notification.service.NotificationService;
 import com.rentsafe.property.model.Property;
 import com.rentsafe.property.repository.PropertyRepository;
 import com.rentsafe.rental.dto.ActiveDepositSummaryDto;
@@ -19,6 +23,7 @@ import com.rentsafe.rental.dto.UpdateRentalRequest;
 import com.rentsafe.rental.model.Rental;
 import com.rentsafe.rental.model.RentalStatus;
 import com.rentsafe.rental.repository.RentalRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -45,14 +50,28 @@ public class RentalService {
     private final RentalRepository rentalRepository;
     private final PropertyRepository propertyRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
+    private final AuditLogService auditLogService;
 
     public RentalService(
             RentalRepository rentalRepository,
             PropertyRepository propertyRepository,
             UserRepository userRepository) {
+        this(rentalRepository, propertyRepository, userRepository, null, null);
+    }
+
+    @Autowired
+    public RentalService(
+            RentalRepository rentalRepository,
+            PropertyRepository propertyRepository,
+            UserRepository userRepository,
+            NotificationService notificationService,
+            AuditLogService auditLogService) {
         this.rentalRepository = rentalRepository;
         this.propertyRepository = propertyRepository;
         this.userRepository = userRepository;
+        this.notificationService = notificationService;
+        this.auditLogService = auditLogService;
     }
 
     public RentalDto create(CreateRentalRequest request, AuthenticatedUser actor) {
@@ -97,7 +116,13 @@ public class RentalService {
                 now
         );
 
-        return RentalDto.from(rentalRepository.save(rental));
+        Rental saved = rentalRepository.save(rental);
+        recordAudit(actor, "Created rental for " + saved.propertyName() + " (" + saved.unitNumber() + ")", saved.id());
+        notifyUser(saved.tenantId(), "New Rental Created",
+                "You were assigned to " + saved.propertyName() + " (" + saved.unitNumber() + ").", saved.id());
+        notifyUser(saved.ownerId(), "New Rental Created",
+                saved.tenantName() + " assigned to " + saved.propertyName() + " (" + saved.unitNumber() + ").", saved.id());
+        return RentalDto.from(saved);
     }
 
     public RentalDto getById(String id, AuthenticatedUser actor) {
@@ -198,7 +223,9 @@ public class RentalService {
                 Instant.now()
         );
 
-        return RentalDto.from(rentalRepository.save(updated));
+        Rental saved = rentalRepository.save(updated);
+        recordAudit(actor, "Updated rental " + saved.propertyName() + " (" + saved.unitNumber() + ")", saved.id());
+        return RentalDto.from(saved);
     }
 
     public RentalDto endRental(String id, AuthenticatedUser actor) {
@@ -231,7 +258,26 @@ public class RentalService {
                 Instant.now()
         );
 
-        return RentalDto.from(rentalRepository.save(ended));
+        Rental saved = rentalRepository.save(ended);
+        recordAudit(actor, "Ended rental " + saved.propertyName() + " (" + saved.unitNumber() + ")", saved.id());
+        notifyUser(saved.tenantId(), "Rental Marked as Ended",
+                saved.propertyName() + " (" + saved.unitNumber() + ") lease has been ended.", saved.id());
+        notifyUser(saved.ownerId(), "Rental Marked as Ended",
+                saved.propertyName() + " (" + saved.unitNumber() + ") lease has been ended.", saved.id());
+        return RentalDto.from(saved);
+    }
+
+    private void notifyUser(String userId, String title, String message, String entityId) {
+        if (notificationService != null && userId != null) {
+            notificationService.push(userId, NotificationType.RENTAL, title, message, "/rentals", entityId);
+        }
+    }
+
+    private void recordAudit(AuthenticatedUser actor, String action, String entityId) {
+        if (auditLogService != null) {
+            String actorName = userRepository.findById(actor.id()).map(User::name).orElse(actor.email());
+            auditLogService.record(actor.id(), actorName, actor.role(), action, AuditEntityType.RENTAL, entityId);
+        }
     }
 
     public ActiveDepositSummaryDto calculateTotalActiveDeposits(AuthenticatedUser actor) {

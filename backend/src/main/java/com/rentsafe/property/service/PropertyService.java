@@ -1,6 +1,10 @@
 package com.rentsafe.property.service;
 
+import com.rentsafe.audit.model.AuditEntityType;
+import com.rentsafe.audit.service.AuditLogService;
+import com.rentsafe.auth.model.User;
 import com.rentsafe.auth.model.UserRole;
+import com.rentsafe.auth.repository.UserRepository;
 import com.rentsafe.auth.security.AuthenticatedUser;
 import com.rentsafe.common.api.PagedResponse;
 import com.rentsafe.common.exception.BadRequestException;
@@ -18,6 +22,7 @@ import com.rentsafe.property.model.Property;
 import com.rentsafe.property.model.PropertyImageMetadata;
 import com.rentsafe.property.model.PropertyStatus;
 import com.rentsafe.property.repository.PropertyRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -36,9 +41,25 @@ public class PropertyService {
     private static final int DEFAULT_PAGE_SIZE = 20;
 
     private final PropertyRepository propertyRepository;
+    private final AuditLogService auditLogService;
+    private final UserRepository userRepository;
 
     public PropertyService(PropertyRepository propertyRepository) {
+        this(propertyRepository, null, null);
+    }
+
+    public PropertyService(PropertyRepository propertyRepository, AuditLogService auditLogService) {
+        this(propertyRepository, auditLogService, null);
+    }
+
+    @Autowired
+    public PropertyService(
+            PropertyRepository propertyRepository,
+            AuditLogService auditLogService,
+            UserRepository userRepository) {
         this.propertyRepository = propertyRepository;
+        this.auditLogService = auditLogService;
+        this.userRepository = userRepository;
     }
 
     public PropertyDto create(CreatePropertyRequest request, AuthenticatedUser actor) {
@@ -99,7 +120,9 @@ public class PropertyService {
                 now
         );
 
-        return PropertyDto.from(propertyRepository.save(property));
+        Property saved = propertyRepository.save(property);
+        recordAudit(actor, "Added property \"" + saved.name() + "\"", saved.id());
+        return PropertyDto.from(saved);
     }
 
     public PropertyDto getById(String id, AuthenticatedUser actor) {
@@ -222,13 +245,28 @@ public class PropertyService {
                 Instant.now()
         );
 
-        return PropertyDto.from(propertyRepository.save(updated));
+        Property saved = propertyRepository.save(updated);
+        recordAudit(actor, "Updated property \"" + saved.name() + "\"", saved.id());
+        return PropertyDto.from(saved);
     }
 
     public void delete(String id, AuthenticatedUser actor) {
         Property existing = requireProperty(id);
         requireCanModify(existing, actor);
         propertyRepository.deleteById(existing.id());
+        recordAudit(actor, "Deleted property \"" + existing.name() + "\"", existing.id());
+    }
+
+    private void recordAudit(AuthenticatedUser actor, String action, String entityId) {
+        if (auditLogService != null) {
+            String actorName = userRepository != null
+                    ? userRepository.findById(actor.id())
+                            .map(User::name)
+                            .filter(name -> name != null && !name.isBlank())
+                            .orElse(actor.email())
+                    : actor.email();
+            auditLogService.record(actor.id(), actorName, actor.role(), action, AuditEntityType.PROPERTY, entityId);
+        }
     }
 
     private Property requireProperty(String id) {

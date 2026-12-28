@@ -1,5 +1,7 @@
 package com.rentsafe.auth.service;
 
+import com.rentsafe.audit.model.AuditEntityType;
+import com.rentsafe.audit.service.AuditLogService;
 import com.rentsafe.auth.dto.AuthResponse;
 import com.rentsafe.auth.dto.ForgotPasswordRequest;
 import com.rentsafe.auth.dto.LoginRequest;
@@ -19,6 +21,7 @@ import com.rentsafe.common.exception.ConflictException;
 import com.rentsafe.common.exception.ForbiddenException;
 import com.rentsafe.common.exception.UnauthorizedException;
 import com.rentsafe.common.util.TextSanitizer;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -42,6 +45,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final TokenRevocationService tokenRevocationService;
+    private final AuditLogService auditLogService;
     private final long resetExpirationMinutes;
     private final SecureRandom secureRandom = new SecureRandom();
     private final ConcurrentHashMap<String, PasswordResetEntry> resetTokens = new ConcurrentHashMap<>();
@@ -51,11 +55,23 @@ public class AuthService {
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             TokenRevocationService tokenRevocationService,
+            long resetExpirationMinutes) {
+        this(userRepository, passwordEncoder, jwtService, tokenRevocationService, null, resetExpirationMinutes);
+    }
+
+    @Autowired
+    public AuthService(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            TokenRevocationService tokenRevocationService,
+            AuditLogService auditLogService,
             @Value("${app.security.password-reset.expiration-minutes:30}") long resetExpirationMinutes) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.tokenRevocationService = tokenRevocationService;
+        this.auditLogService = auditLogService;
         this.resetExpirationMinutes = resetExpirationMinutes;
     }
 
@@ -92,6 +108,7 @@ public class AuthService {
         );
 
         userRepository.save(user);
+        recordAudit(user.id(), user.name(), user.role(), "Registered account (" + user.role().getValue() + ")", user.id());
         JwtService.IssuedToken issued = jwtService.generateToken(user);
         return AuthResponse.bearer(issued.token(), issued.expiresInSeconds(), UserDto.from(user));
     }
@@ -103,12 +120,15 @@ public class AuthService {
                 .orElseThrow(() -> new UnauthorizedException("Invalid email or password."));
 
         JwtService.IssuedToken issued = jwtService.generateToken(user);
+        recordAudit(user.id(), user.name(), user.role(), "Signed in", user.id());
         return AuthResponse.bearer(issued.token(), issued.expiresInSeconds(), UserDto.from(user));
     }
 
     public void logout(AuthenticatedUser principal) {
         if (principal != null) {
             tokenRevocationService.revoke(principal.tokenId(), principal.tokenExpiration());
+            String actorName = userRepository.findById(principal.id()).map(User::name).orElse(principal.email());
+            recordAudit(principal.id(), actorName, principal.role(), "Signed out", principal.id());
         }
     }
 
@@ -148,6 +168,13 @@ public class AuthService {
                 .orElseThrow(() -> new BadRequestException("Invalid or expired password reset token."));
 
         userRepository.save(user.withPasswordHash(passwordEncoder.encode(request.newPassword())));
+        recordAudit(user.id(), user.name(), user.role(), "Completed password reset", user.id());
+    }
+
+    private void recordAudit(String actorId, String actorName, UserRole actorRole, String action, String entityId) {
+        if (auditLogService != null) {
+            auditLogService.record(actorId, actorName, actorRole, action, AuditEntityType.AUTH, entityId);
+        }
     }
 
     private void cleanupExpiredResetTokens() {
