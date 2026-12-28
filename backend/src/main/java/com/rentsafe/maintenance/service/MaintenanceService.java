@@ -1,5 +1,7 @@
 package com.rentsafe.maintenance.service;
 
+import com.rentsafe.audit.model.AuditEntityType;
+import com.rentsafe.audit.service.AuditLogService;
 import com.rentsafe.auth.model.User;
 import com.rentsafe.auth.model.UserRole;
 import com.rentsafe.auth.repository.UserRepository;
@@ -19,11 +21,14 @@ import com.rentsafe.maintenance.model.MaintenancePriority;
 import com.rentsafe.maintenance.model.MaintenanceRequest;
 import com.rentsafe.maintenance.model.MaintenanceStatus;
 import com.rentsafe.maintenance.repository.MaintenanceRepository;
+import com.rentsafe.notification.model.NotificationType;
+import com.rentsafe.notification.service.NotificationService;
 import com.rentsafe.property.model.Property;
 import com.rentsafe.property.repository.PropertyRepository;
 import com.rentsafe.rental.model.RentalStatus;
 import com.rentsafe.rental.repository.RentalRepository;
 import com.rentsafe.rental.service.RentalService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.net.URI;
@@ -32,9 +37,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -48,16 +55,31 @@ public class MaintenanceService {
     private final PropertyRepository propertyRepository;
     private final RentalRepository rentalRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
+    private final AuditLogService auditLogService;
 
     public MaintenanceService(
             MaintenanceRepository maintenanceRepository,
             PropertyRepository propertyRepository,
             RentalRepository rentalRepository,
             UserRepository userRepository) {
+        this(maintenanceRepository, propertyRepository, rentalRepository, userRepository, null, null);
+    }
+
+    @Autowired
+    public MaintenanceService(
+            MaintenanceRepository maintenanceRepository,
+            PropertyRepository propertyRepository,
+            RentalRepository rentalRepository,
+            UserRepository userRepository,
+            NotificationService notificationService,
+            AuditLogService auditLogService) {
         this.maintenanceRepository = maintenanceRepository;
         this.propertyRepository = propertyRepository;
         this.rentalRepository = rentalRepository;
         this.userRepository = userRepository;
+        this.notificationService = notificationService;
+        this.auditLogService = auditLogService;
     }
 
     public MaintenanceDto create(CreateMaintenanceRequest request, AuthenticatedUser actor) {
@@ -94,7 +116,12 @@ public class MaintenanceService {
                 now
         );
 
-        return MaintenanceDto.from(maintenanceRepository.save(record));
+        MaintenanceRequest saved = maintenanceRepository.save(record);
+        recordAudit(requester.id(), requester.name(), actor.role(),
+                "Created maintenance request \"" + saved.title() + "\"", saved.id());
+        notifyOtherParticipants(saved, actor, "New Maintenance Request",
+                saved.title() + " at " + saved.propertyName() + " (" + saved.roomName() + ")");
+        return MaintenanceDto.from(saved);
     }
 
     public MaintenanceDto getById(String id, AuthenticatedUser actor) {
@@ -205,7 +232,13 @@ public class MaintenanceService {
                 Instant.now()
         );
 
-        return MaintenanceDto.from(maintenanceRepository.save(updated));
+        MaintenanceRequest saved = maintenanceRepository.save(updated);
+        String actorName = userRepository.findById(actor.id()).map(User::name).orElse(actor.email());
+        recordAudit(actor.id(), actorName, actor.role(),
+                "Updated maintenance \"" + saved.title() + "\" to " + saved.status().getValue(), saved.id());
+        notifyOtherParticipants(saved, actor, "Maintenance Status Updated",
+                "\"" + saved.title() + "\" is now marked " + saved.status().getValue() + ".");
+        return MaintenanceDto.from(saved);
     }
 
     public MaintenanceDto addComment(String id, AddMaintenanceCommentRequest request, AuthenticatedUser actor) {
@@ -249,7 +282,52 @@ public class MaintenanceService {
                 now
         );
 
-        return MaintenanceDto.from(maintenanceRepository.save(updated));
+        MaintenanceRequest saved = maintenanceRepository.save(updated);
+        recordAudit(author.id(), author.name(), actor.role(),
+                "Commented on maintenance \"" + saved.title() + "\"", saved.id());
+        notifyOtherParticipants(saved, actor, "New Maintenance Comment",
+                author.name() + " commented on \"" + saved.title() + "\".");
+        return MaintenanceDto.from(saved);
+    }
+
+    private void notifyOtherParticipants(
+            MaintenanceRequest request,
+            AuthenticatedUser actor,
+            String title,
+            String message) {
+        if (notificationService == null) {
+            return;
+        }
+        Set<String> recipients = new LinkedHashSet<>();
+        addIfPresent(recipients, request.requestedById());
+        addIfPresent(recipients, request.ownerId());
+        addIfPresent(recipients, resolveCurrentManagerId(request));
+        recipients.remove(actor.id());
+        recipients.forEach(userId -> notifyUser(userId, title, message, request.id()));
+    }
+
+    private void addIfPresent(Set<String> recipients, String userId) {
+        if (userId != null && !userId.isBlank()) {
+            recipients.add(userId);
+        }
+    }
+
+    private String resolveCurrentManagerId(MaintenanceRequest request) {
+        return propertyRepository.findById(request.propertyId())
+                .map(Property::managerId)
+                .orElse(null);
+    }
+
+    private void notifyUser(String userId, String title, String message, String entityId) {
+        if (notificationService != null && userId != null) {
+            notificationService.push(userId, NotificationType.MAINTENANCE, title, message, "/maintenance", entityId);
+        }
+    }
+
+    private void recordAudit(String actorId, String actorName, UserRole actorRole, String action, String entityId) {
+        if (auditLogService != null) {
+            auditLogService.record(actorId, actorName, actorRole, action, AuditEntityType.MAINTENANCE, entityId);
+        }
     }
 
     private void requireCanCreateForProperty(Property property, AuthenticatedUser actor) {

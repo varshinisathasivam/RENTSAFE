@@ -1,5 +1,7 @@
 package com.rentsafe.rental.service;
 
+import com.rentsafe.audit.model.AuditEntityType;
+import com.rentsafe.audit.service.AuditLogService;
 import com.rentsafe.auth.model.User;
 import com.rentsafe.auth.model.UserRole;
 import com.rentsafe.auth.repository.UserRepository;
@@ -10,6 +12,8 @@ import com.rentsafe.common.exception.ConflictException;
 import com.rentsafe.common.exception.ForbiddenException;
 import com.rentsafe.common.exception.ResourceNotFoundException;
 import com.rentsafe.common.util.TextSanitizer;
+import com.rentsafe.notification.model.NotificationType;
+import com.rentsafe.notification.service.NotificationService;
 import com.rentsafe.property.model.Property;
 import com.rentsafe.property.repository.PropertyRepository;
 import com.rentsafe.rental.dto.AgreementDto;
@@ -20,6 +24,7 @@ import com.rentsafe.rental.model.AgreementSignature;
 import com.rentsafe.rental.model.AgreementStatus;
 import com.rentsafe.rental.model.RentalAgreement;
 import com.rentsafe.rental.repository.RentalAgreementRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -47,14 +52,28 @@ public class RentalAgreementService {
     private final RentalAgreementRepository agreementRepository;
     private final PropertyRepository propertyRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
+    private final AuditLogService auditLogService;
 
     public RentalAgreementService(
             RentalAgreementRepository agreementRepository,
             PropertyRepository propertyRepository,
             UserRepository userRepository) {
+        this(agreementRepository, propertyRepository, userRepository, null, null);
+    }
+
+    @Autowired
+    public RentalAgreementService(
+            RentalAgreementRepository agreementRepository,
+            PropertyRepository propertyRepository,
+            UserRepository userRepository,
+            NotificationService notificationService,
+            AuditLogService auditLogService) {
         this.agreementRepository = agreementRepository;
         this.propertyRepository = propertyRepository;
         this.userRepository = userRepository;
+        this.notificationService = notificationService;
+        this.auditLogService = auditLogService;
     }
 
     public AgreementDto createDraft(AgreementRequest request, AuthenticatedUser actor) {
@@ -101,7 +120,9 @@ public class RentalAgreementService {
                 now
         );
 
-        return AgreementDto.from(agreementRepository.save(agreement));
+        RentalAgreement saved = agreementRepository.save(agreement);
+        recordAudit(creator.id(), creator.name(), actor.role(), "Created draft agreement \"" + saved.title() + "\"", saved.id());
+        return AgreementDto.from(saved);
     }
 
     public AgreementDto getById(String id, AuthenticatedUser actor) {
@@ -190,7 +211,9 @@ public class RentalAgreementService {
                 Instant.now()
         );
 
-        return AgreementDto.from(agreementRepository.save(updated));
+        RentalAgreement saved = agreementRepository.save(updated);
+        recordAudit(actor.id(), resolveActorName(actor), actor.role(), "Updated draft agreement \"" + saved.title() + "\"", saved.id());
+        return AgreementDto.from(saved);
     }
 
     public void deleteDraft(String id, AuthenticatedUser actor) {
@@ -201,6 +224,7 @@ public class RentalAgreementService {
             throw new ConflictException("Only Draft agreements can be deleted.");
         }
         agreementRepository.deleteById(existing.id());
+        recordAudit(actor.id(), resolveActorName(actor), actor.role(), "Deleted draft agreement \"" + existing.title() + "\"", existing.id());
     }
 
     public AgreementDto submitForSignature(String id, AuthenticatedUser actor) {
@@ -227,7 +251,13 @@ public class RentalAgreementService {
                 existing.createdAt(), Instant.now()
         );
 
-        return AgreementDto.from(agreementRepository.save(submitted));
+        RentalAgreement saved = agreementRepository.save(submitted);
+        recordAudit(actor.id(), resolveActorName(actor), actor.role(), "Submitted agreement \"" + saved.title() + "\" for signature", saved.id());
+        notifyUser(saved.tenantId(), "Rental Agreement Awaiting Signature",
+                "\"" + saved.title() + "\" is ready for demo electronic signature.", saved.id());
+        notifyUser(saved.ownerId(), "Rental Agreement Awaiting Signature",
+                "\"" + saved.title() + "\" is ready for demo electronic signature.", saved.id());
+        return AgreementDto.from(saved);
     }
 
     public AgreementDto sign(String id, SignAgreementRequest request, AuthenticatedUser actor) {
@@ -286,7 +316,34 @@ public class RentalAgreementService {
                 existing.createdAt(), now
         );
 
-        return AgreementDto.from(agreementRepository.save(updated));
+        RentalAgreement saved = agreementRepository.save(updated);
+        recordAudit(signer.id(), signer.name(), actor.role(),
+                "Signed agreement \"" + saved.title() + "\" as " + actor.role().getValue(), saved.id());
+        String notifTitle = nextStatus == AgreementStatus.SIGNED
+                ? "Rental Agreement Fully Signed"
+                : "Agreement Signed by " + (actor.role() == UserRole.TENANT ? "Tenant" : "Owner");
+        String notifMessage = nextStatus == AgreementStatus.SIGNED
+                ? "Both parties have signed \"" + saved.title() + "\" (demo record)."
+                : signer.name() + " signed \"" + saved.title() + "\". Waiting for counterparty signature.";
+        notifyUser(saved.tenantId(), notifTitle, notifMessage, saved.id());
+        notifyUser(saved.ownerId(), notifTitle, notifMessage, saved.id());
+        return AgreementDto.from(saved);
+    }
+
+    private void notifyUser(String userId, String title, String message, String entityId) {
+        if (notificationService != null && userId != null) {
+            notificationService.push(userId, NotificationType.AGREEMENT, title, message, "/agreements", entityId);
+        }
+    }
+
+    private void recordAudit(String actorId, String actorName, UserRole actorRole, String action, String entityId) {
+        if (auditLogService != null) {
+            auditLogService.record(actorId, actorName, actorRole, action, AuditEntityType.AGREEMENT, entityId);
+        }
+    }
+
+    private String resolveActorName(AuthenticatedUser actor) {
+        return userRepository.findById(actor.id()).map(User::name).orElse(actor.email());
     }
 
     public static AgreementStatus resolveStatus(AgreementStatus storedStatus, LocalDate endDate, LocalDate today) {
