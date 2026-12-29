@@ -1,40 +1,83 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { PageLoader } from './components/PageLoader';
 import { ToastContainer } from './components/ui';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { DashboardLayout } from './layouts/DashboardLayout';
-import { AcknowledgementsPage } from './pages/AcknowledgementsPage';
-import { AgreementsPage } from './pages/AgreementsPage';
-import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
-import { LoginPage } from './pages/auth/LoginPage';
-import { RegisterPage } from './pages/auth/RegisterPage';
-import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
-import { ComparisonPage } from './pages/ComparisonPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { DepositProtectionPage } from './pages/DepositProtectionPage';
-import { DepositSettlementsPage } from './pages/DepositSettlementsPage';
-import { EvidencePage } from './pages/EvidencePage';
-import { InspectionsPage } from './pages/InspectionsPage';
-import { MaintenancePage } from './pages/MaintenancePage';
 import { NotFoundPage } from './pages/NotFoundPage';
-import { NotificationsPage } from './pages/NotificationsPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { PropertiesPage } from './pages/PropertiesPage';
-import { RentalsPage } from './pages/RentalsPage';
-import { ReportsPage } from './pages/ReportsPage';
+
+const LoginPage = lazy(() =>
+  import('./pages/auth/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
+const RegisterPage = lazy(() =>
+  import('./pages/auth/RegisterPage').then((m) => ({ default: m.RegisterPage }))
+);
+const ForgotPasswordPage = lazy(() =>
+  import('./pages/auth/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage }))
+);
+const ResetPasswordPage = lazy(() =>
+  import('./pages/auth/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage }))
+);
+
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+);
+const PropertiesPage = lazy(() =>
+  import('./pages/PropertiesPage').then((m) => ({ default: m.PropertiesPage }))
+);
+const RentalsPage = lazy(() =>
+  import('./pages/RentalsPage').then((m) => ({ default: m.RentalsPage }))
+);
+const AgreementsPage = lazy(() =>
+  import('./pages/AgreementsPage').then((m) => ({ default: m.AgreementsPage }))
+);
+const InspectionsPage = lazy(() =>
+  import('./pages/InspectionsPage').then((m) => ({ default: m.InspectionsPage }))
+);
+const EvidencePage = lazy(() =>
+  import('./pages/EvidencePage').then((m) => ({ default: m.EvidencePage }))
+);
+const AcknowledgementsPage = lazy(() =>
+  import('./pages/AcknowledgementsPage').then((m) => ({ default: m.AcknowledgementsPage }))
+);
+const MaintenancePage = lazy(() =>
+  import('./pages/MaintenancePage').then((m) => ({ default: m.MaintenancePage }))
+);
+const ComparisonPage = lazy(() =>
+  import('./pages/ComparisonPage').then((m) => ({ default: m.ComparisonPage }))
+);
+const DepositProtectionPage = lazy(() =>
+  import('./pages/DepositProtectionPage').then((m) => ({ default: m.DepositProtectionPage }))
+);
+const DepositSettlementsPage = lazy(() =>
+  import('./pages/DepositSettlementsPage').then((m) => ({ default: m.DepositSettlementsPage }))
+);
+const ReportsPage = lazy(() =>
+  import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage }))
+);
+const NotificationsPage = lazy(() =>
+  import('./pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage }))
+);
+const ProfilePage = lazy(() =>
+  import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage }))
+);
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
-  return <DashboardLayout>{children}</DashboardLayout>;
+  return (
+    <DashboardLayout>
+      <Suspense fallback={<PageLoader />}>{children}</Suspense>
+    </DashboardLayout>
+  );
 }
 
 function PublicRoute({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   if (user) return <Navigate to="/dashboard" replace />;
-  return <>{children}</>;
+  return <Suspense fallback={<PageLoader />}>{children}</Suspense>;
 }
 
 export function AppRoutes() {
