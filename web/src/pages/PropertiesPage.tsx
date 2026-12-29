@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Building2, Plus, Search } from 'lucide-react';
+import { Building2, Plus, RotateCcw, Search } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { PropertyCard } from '../components/PropertyCard';
 import {
   Badge,
@@ -17,6 +18,17 @@ import { useAuth } from '../context/AuthContext';
 import { propertyService } from '../services/propertyService';
 import type { Property, PropertyStatus } from '../types';
 import { formatCurrency } from '../utils/formatters';
+import {
+  buildPropertySearchParams,
+  DEFAULT_PROPERTY_FILTERS,
+  filterAndSortProperties,
+  getAvailablePropertyCities,
+  hasActivePropertyFilters,
+  parsePropertyFiltersFromSearchParams,
+  PROPERTY_SORT_LABELS,
+  type PropertyFilters,
+  type PropertySortOption,
+} from '../utils/propertyFilters';
 
 interface PropertyFormState {
   name: string;
@@ -52,10 +64,26 @@ const EMPTY_FORM: PropertyFormState = {
 
 export function PropertiesPage() {
   const { user, notify } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [properties, setProperties] = useState<Property[]>(() => propertyService.list().data);
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
-  const [typeFilter, setTypeFilter] = useState<string>('ALL');
+
+  const filters = useMemo(
+    () => parsePropertyFiltersFromSearchParams(searchParams),
+    [searchParams]
+  );
+
+  const updateFilters = (patch: Partial<PropertyFilters>, replace = false) => {
+    const nextFilters: PropertyFilters = { ...filters, ...patch };
+    const nextParams = buildPropertySearchParams(nextFilters);
+    if (nextParams.toString() === searchParams.toString()) return;
+    setSearchParams(nextParams, { replace });
+  };
+
+  const clearFilters = () => {
+    const emptyParams = buildPropertySearchParams(DEFAULT_PROPERTY_FILTERS);
+    if (emptyParams.toString() === searchParams.toString()) return;
+    setSearchParams(emptyParams, { replace: false });
+  };
 
   const [formModalOpen, setFormModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -69,19 +97,14 @@ export function PropertiesPage() {
 
   const refresh = () => setProperties(propertyService.list().data);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return properties.filter((p) => {
-      const matchesQuery =
-        !q ||
-        p.name.toLowerCase().includes(q) ||
-        p.address.toLowerCase().includes(q) ||
-        p.city.toLowerCase().includes(q);
-      const matchesStatus = statusFilter === 'ALL' || p.status === statusFilter;
-      const matchesType = typeFilter === 'ALL' || p.type === typeFilter;
-      return matchesQuery && matchesStatus && matchesType;
-    });
-  }, [properties, search, statusFilter, typeFilter]);
+  const cityOptions = useMemo(() => getAvailablePropertyCities(properties), [properties]);
+
+  const filtered = useMemo(
+    () => filterAndSortProperties(properties, filters),
+    [properties, filters]
+  );
+
+  const filtersActive = hasActivePropertyFilters(filters);
 
   const openCreate = () => {
     setEditingId(null);
@@ -209,49 +232,123 @@ export function PropertiesPage() {
         )}
       </div>
 
-      {/* Filters */}
+      {/* Filters & Sorting */}
       <Card padding="sm">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-          <div className="relative md:col-span-2">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search by property name, address, or city..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+            <div className="relative md:col-span-2">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400"
+              />
+              <input
+                type="text"
+                aria-label="Search properties"
+                placeholder="Search by property name, address, or city..."
+                value={filters.search}
+                onChange={(e) => updateFilters({ search: e.target.value }, true)}
+                className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
+              />
+            </div>
+            <Select
+              aria-label="Filter by status"
+              value={filters.status}
+              onChange={(e) =>
+                updateFilters({ status: e.target.value as PropertyFilters['status'] })
+              }
+              options={[
+                { value: 'ALL', label: 'All Statuses' },
+                { value: 'Available', label: 'Available' },
+                { value: 'Occupied', label: 'Occupied' },
+                { value: 'Maintenance', label: 'Maintenance' },
+                { value: 'Inactive', label: 'Inactive' },
+              ]}
+            />
+            <Select
+              aria-label="Filter by property type"
+              value={filters.type}
+              onChange={(e) =>
+                updateFilters({ type: e.target.value as PropertyFilters['type'] })
+              }
+              options={[
+                { value: 'ALL', label: 'All Types' },
+                { value: 'Apartment', label: 'Apartment' },
+                { value: 'House', label: 'House' },
+                { value: 'Condo', label: 'Condo' },
+                { value: 'Townhouse', label: 'Townhouse' },
+                { value: 'Studio', label: 'Studio' },
+              ]}
             />
           </div>
-          <Select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            options={[
-              { value: 'ALL', label: 'All Statuses' },
-              { value: 'Available', label: 'Available' },
-              { value: 'Occupied', label: 'Occupied' },
-              { value: 'Maintenance', label: 'Maintenance' },
-              { value: 'Inactive', label: 'Inactive' },
-            ]}
-          />
-          <Select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-            options={[
-              { value: 'ALL', label: 'All Types' },
-              { value: 'Apartment', label: 'Apartment' },
-              { value: 'House', label: 'House' },
-              { value: 'Condo', label: 'Condo' },
-              { value: 'Townhouse', label: 'Townhouse' },
-              { value: 'Studio', label: 'Studio' },
-            ]}
-          />
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Select
+              aria-label="Filter by city"
+              value={filters.city}
+              onChange={(e) => updateFilters({ city: e.target.value })}
+              options={[
+                { value: 'ALL', label: 'All Cities' },
+                ...cityOptions.map((city) => ({ value: city, label: city })),
+              ]}
+            />
+            <input
+              type="number"
+              min={0}
+              aria-label="Minimum monthly rent"
+              placeholder="Min rent ($)"
+              value={filters.minPrice}
+              onChange={(e) => updateFilters({ minPrice: e.target.value }, true)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            />
+            <input
+              type="number"
+              min={0}
+              aria-label="Maximum monthly rent"
+              placeholder="Max rent ($)"
+              value={filters.maxPrice}
+              onChange={(e) => updateFilters({ maxPrice: e.target.value }, true)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100"
+            />
+            <Select
+              aria-label="Sort properties"
+              value={filters.sort}
+              onChange={(e) =>
+                updateFilters({ sort: e.target.value as PropertySortOption })
+              }
+              options={[
+                { value: 'default', label: PROPERTY_SORT_LABELS.default },
+                { value: 'price_asc', label: PROPERTY_SORT_LABELS.price_asc },
+                { value: 'price_desc', label: PROPERTY_SORT_LABELS.price_desc },
+                { value: 'newest', label: PROPERTY_SORT_LABELS.newest },
+              ]}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-slate-500">
+            <span aria-live="polite">
+              Showing <strong className="font-semibold text-slate-800">{filtered.length}</strong> of{' '}
+              {properties.length} properties
+              {filters.sort !== 'default' ? ` · Sorted by ${PROPERTY_SORT_LABELS[filters.sort]}` : ''}
+            </span>
+            {filtersActive && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                icon={<RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}
+                onClick={clearFilters}
+              >
+                Clear Filters
+              </Button>
+            )}
+          </div>
         </div>
       </Card>
 
       {/* Grid */}
       {filtered.length === 0 ? (
         <div
-          key={`empty-${statusFilter}-${typeFilter}-${search.trim()}`}
+          key={`empty-${filters.status}-${filters.type}-${filters.city}-${filters.search}`}
           className="rs-prop-listing-enter"
         >
           <EmptyState
@@ -259,7 +356,15 @@ export function PropertiesPage() {
             title="No matching properties"
             description="Try clearing your search filters or add a new property."
             action={
-              canManage ? (
+              filtersActive ? (
+                <Button
+                  variant="outline"
+                  icon={<RotateCcw className="h-4 w-4" aria-hidden="true" />}
+                  onClick={clearFilters}
+                >
+                  Clear Filters
+                </Button>
+              ) : canManage ? (
                 <Button icon={<Plus className="h-4 w-4" />} onClick={openCreate}>
                   Add Property
                 </Button>
@@ -269,7 +374,7 @@ export function PropertiesPage() {
         </div>
       ) : (
         <div
-          key={`grid-${statusFilter}-${typeFilter}`}
+          key={`grid-${filters.status}-${filters.type}-${filters.city}-${filters.sort}`}
           className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
         >
           {filtered.map((prop, index) => (
